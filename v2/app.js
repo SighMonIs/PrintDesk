@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.13.0';
+const VERSION = '2.13.1';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -2843,6 +2843,15 @@ function render() {
   document.getElementById('userName').textContent = label;
 
   const root = document.getElementById('viewRoot');
+  // The redraw below replaces the scrolling panes, so remember where they were.
+  // The list keeps its place within a view; the other two only while they are
+  // still showing the same thing.
+  const same = [view, showDetail, selected, editing && (editing.orderId || 'new'), record && record.kind + record.id].join('|');
+  const keep = ['.pane-list-scroll', '.pane-detail', '.page']
+    .filter(q => q === '.pane-list-scroll' ? root.dataset.view === view : root.dataset.same === same)
+    .map(q => [q, (root.querySelector(q) || {}).scrollTop || 0]);
+  root.dataset.view = view;
+  root.dataset.same = same;
   root.className = 'body' + (view === 'orders' && showDetail ? ' show-detail' : '');
   root.innerHTML = loading
     ? `<div class="empty"><i class="ti ti-loader-2 spin"></i><p>Loading&hellip;</p></div>`
@@ -2850,6 +2859,7 @@ function render() {
 
   if (view === 'calculator') calcRun();   // fill the results after the inputs exist
   capRelatedHeight();
+  keep.forEach(([q, top]) => { const el = root.querySelector(q); if (el) el.scrollTop = top; });
   attachPlaces();   // no-op unless the order form is up
 
   const kept = !!readDraft();
