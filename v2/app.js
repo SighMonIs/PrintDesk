@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.13.1';
+const VERSION = '2.14.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -1007,7 +1007,7 @@ function orderForm() {
   const isEdit = !!editing.orderId;
   const total = formTotal();
 
-  return `<div class="detail">
+  return `<div class="detail compact">
     <div class="detail-hdr">
       <div class="detail-hdr-main">
         <div class="detail-title">${isEdit ? 'Edit ' + esc(orderNo(editing.orderId)) : 'New order'}</div>
@@ -1019,6 +1019,7 @@ function orderForm() {
       </div>
     </div>
 
+    <div class="grid2">
     <div class="card">
       <div class="card-hdr"><i class="ti ti-user"></i><h3>Customer</h3></div>
       <div class="card-body form-grid">
@@ -1047,6 +1048,12 @@ function orderForm() {
           </div>
           <span class="field-hint">Pick a suggestion for a checked address, or type any location note.</span>
         </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr"><i class="ti ti-truck-delivery"></i><h3>Fulfilment &amp; payment</h3></div>
+      <div class="card-body form-grid">
         <div class="form-row"><label for="f-date">Date</label>
           <input type="text" id="f-date" value="${esc(h.date)}" placeholder="dd/mm/yyyy" inputmode="numeric"></div>
         <div class="form-row"><label for="f-delivery">Delivery</label>
@@ -1065,6 +1072,7 @@ function orderForm() {
             <option value="Cancelled"${h.hold === 'Cancelled' ? ' selected' : ''}>Cancelled</option>
           </select></div>` : '<input type="hidden" id="f-hold" value="">'}
       </div>
+    </div>
     </div>
 
     <div class="card">
