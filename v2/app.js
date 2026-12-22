@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.14.2';
+const VERSION = '2.14.3';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -942,7 +942,8 @@ function toggleColourMenu(id) {
   const r = wrap.getBoundingClientRect();
   menu.classList.toggle('up', r.bottom + 240 > window.innerHeight && r.top > 240);
   const on = menu.querySelector('.cpick-opt.on');
-  if (on) on.scrollIntoView({ block: 'center' });
+  // scroll the list only: scrollIntoView would drag the page along too
+  if (on) menu.scrollTop = on.offsetTop - (menu.clientHeight - on.offsetHeight) / 2;
 }
 
 function closeColourMenu() {
