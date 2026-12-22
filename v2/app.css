@@ -736,3 +736,18 @@ td.subtle{font-size:11px;}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:0.01ms!important;transition-duration:0.01ms!important;}
 }
+
+/* customer suggestions + address lookup on the order form */
+.form-grid[hidden],.addr-tick[hidden]{display:none;}
+.suggest-wrap{position:relative;}
+.suggest-wrap input{width:100%;}
+.form-row #f-customer.cust-linked{border-color:var(--green);}
+.form-row #f-customer.cust-new{border-color:var(--amber);}
+.addr-row{display:flex;align-items:center;gap:6px;}
+.addr-row input{flex:1;min-width:0;}
+.addr-tick{color:var(--green);font-size:17px;}
+.pac-container{background:var(--surface2)!important;border:1px solid var(--border2)!important;border-radius:var(--radius-lg)!important;box-shadow:0 8px 24px rgba(0,0,0,0.5)!important;}
+.pac-item{padding:8px 12px!important;color:var(--text)!important;border-top:1px solid var(--border)!important;cursor:pointer;}
+.pac-item:hover,.pac-item-selected{background:var(--surface3)!important;}
+.pac-item-query{color:#fff!important;font-size:13px!important;}
+.pac-icon{display:none!important;}

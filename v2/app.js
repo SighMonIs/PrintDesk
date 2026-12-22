@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.10.0';
+const VERSION = '2.11.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -351,10 +351,11 @@ function openNewOrder() {
   if (!cats.length) { toast('Add a product in the main site first', 'err'); return; }
   editing = {
     orderId: null,
-    header: { customer: '', customerId: '', address: '', date: todayDMY(), delivery: (deliveryOptions[0] || {}).name || '', payment: '', hold: '' },
+    header: { customer: '', customerId: '', address: '', addrOk: false, date: todayDMY(), delivery: (deliveryOptions[0] || {}).name || '', payment: '', hold: '' },
     lines: [newLine()]
   };
   view = 'orders'; showDetail = true; render();
+  document.getElementById('f-customer').focus();
 }
 
 function openEditOrder(id) {
@@ -363,7 +364,7 @@ function openEditOrder(id) {
   editing = {
     orderId: o.id,
     header: {
-      customer: o.customer, customerId: o.customerId, address: o.address,
+      customer: o.customer, customerId: o.customerId, address: o.address, addrOk: !!o.address,
       date: toDMY(o.date) || todayDMY(), delivery: o.delivery, payment: o.payment,
       hold: (o.status === 'On Hold' || o.status === 'Cancelled') ? o.status : ''
     },
@@ -432,9 +433,15 @@ function syncForm() {
   // change event to have fired — autofill and paste don't always raise one,
   // and an order saved with a null customer_id loses its account link.
   const match = customers.find(c => c.name.trim().toLowerCase() === typed.toLowerCase());
+  const was = editing.header;
   editing.header = {
     customer: typed,
-    customerId: match ? String(match.id) : '',
+    // An unchanged name keeps its link, even to an archived record.
+    customerId: match ? String(match.id) : typed === was.customer ? was.customerId : '',
+    addrOk: was.addrOk,
+    nc: document.getElementById('nc-email')
+      ? { email: val('nc-email').trim(), phone: val('nc-phone').trim(), notes: val('nc-notes').trim() }
+      : was.nc,
     address: val('f-address').trim(),
     date: val('f-date'),
     delivery: val('f-delivery'),
@@ -477,6 +484,7 @@ function expandMultiItems(lines) {
 function validate() {
   const errs = [];
   if (!editing.header.customer) errs.push('Customer name is required');
+  if (!editing.header.address) errs.push('Address is required');
   if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(editing.header.date)) errs.push('Date must be dd/mm/yyyy');
   editing.lines.forEach((l, i) => {
     if (!l.catId) errs.push('Item ' + (i + 1) + ' has no product');
@@ -500,6 +508,19 @@ async function saveOrder() {
   try {
     const orderId = editing.orderId || await nextOrderIdChecked();
     const h = editing.header;
+
+    // A new name becomes a customer record, as on the main site.
+    if (!h.customerId) {
+      // Ids come from the server: `customers` leaves out archived rows, and
+      // reusing one of their ids would overwrite them.
+      const ids = await sbGet('customers', '?select=id');
+      if (!Array.isArray(ids)) throw new Error('Could not read customers');
+      const rec = { id: seqId(ids, 'CUST', 4), name: h.customer, email: '', phone: '', notes: '', ...h.nc, address: h.address };
+      await sbUpsert('customers', rec);
+      customers.push(rec);
+      customers.sort((a, b) => a.name.localeCompare(b.name));
+      h.customerId = rec.id;
+    }
 
     // Carry the untouched workflow fields across an edit. Matched on the row id
     // the line was loaded with, so splitting or removing a line can't shift them.
@@ -973,13 +994,30 @@ function orderForm() {
       <div class="card-hdr"><i class="ti ti-user"></i><h3>Customer</h3></div>
       <div class="card-body form-grid">
         <div class="form-row"><label for="f-customer">Name</label>
-          <input type="text" id="f-customer" list="customerList" value="${esc(h.customer)}" placeholder="Start typing a name…"
-            onchange="linkCustomer(this.value)">
-          <datalist id="customerList">${customers.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>
+          <div class="suggest-wrap">
+            <input type="text" id="f-customer" class="${h.customer ? (h.customerId ? 'cust-linked' : 'cust-new') : ''}"
+              value="${esc(h.customer)}" placeholder="Search existing or type a new name…" autocomplete="off"
+              oninput="suggestCustomers()" onkeydown="suggestKey(event)" onblur="customerBlur()">
+            <div class="cpick-menu" id="custSuggest" hidden></div>
+          </div>
         </div>
         <input type="hidden" id="f-customer-id" value="${esc(h.customerId)}">
+        <div class="form-grid" id="newCustomer" ${h.customer && !h.customerId ? '' : 'hidden'}>
+          <span class="field-hint"><i class="ti ti-user-plus"></i> New customer — saved with the order. Details are optional.</span>
+          <div class="form-row"><label for="nc-email">Email</label><input type="email" id="nc-email" value="${esc((h.nc || {}).email || '')}"></div>
+          <div class="form-row"><label for="nc-phone">Phone</label><input type="tel" id="nc-phone" value="${esc((h.nc || {}).phone || '')}"></div>
+          <div class="form-row"><label for="nc-notes">Customer notes</label><input type="text" id="nc-notes" value="${esc((h.nc || {}).notes || '')}"></div>
+        </div>
         <div class="form-row"><label for="f-address">Address</label>
-          <textarea id="f-address" rows="2" placeholder="Delivery address">${esc(h.address)}</textarea></div>
+          <div class="addr-row">
+            <input type="text" id="f-address" value="${esc(h.address.split(/\s*\n\s*/).join(', '))}"
+              placeholder="Address or location note…" autocomplete="off" oninput="setAddrOk(false)">
+            <i class="ti ti-map-pin-check addr-tick" id="addrTick" ${h.addrOk ? '' : 'hidden'}></i>
+            ${(customers.find(c => String(c.id) === h.customerId) || {}).address
+              ? `<button type="button" class="btn icon" onclick="useCustomerAddress()" title="Use the customer's saved address" aria-label="Use the customer's saved address"><i class="ti ti-refresh"></i></button>` : ''}
+          </div>
+          <span class="field-hint">Pick a suggestion for a checked address, or type any location note.</span>
+        </div>
         <div class="form-row"><label for="f-date">Date</label>
           <input type="text" id="f-date" value="${esc(h.date)}" placeholder="dd/mm/yyyy" inputmode="numeric"></div>
         <div class="form-row"><label for="f-delivery">Delivery</label>
@@ -1057,13 +1095,86 @@ function updateFormTotal() {
   if (el) el.textContent = money(formTotal());
 }
 
-// Picking a known customer fills in their address and links the record.
-function linkCustomer(name) {
-  const c = customers.find(x => x.name.toLowerCase() === String(name).trim().toLowerCase());
+/* ── Customer suggestions ──────────────────────────────────────────── */
+let suggestIdx = -1;
+function suggestCustomers() {
+  const q = val('f-customer').trim().toLowerCase();
+  const hits = q ? customers.filter(c => c.name.toLowerCase().includes(q)).slice(0, 6) : [];
+  const list = document.getElementById('custSuggest');
+  suggestIdx = -1;
+  list.hidden = !hits.length;
+  // mousedown, not click: it has to land before the input's blur
+  list.innerHTML = hits.map(c => `<div class="cpick-opt" data-id="${esc(c.id)}" onmousedown="event.preventDefault();pickCustomer(this.dataset.id)">
+    <div class="avatar">${esc(initials(c.name))}</div>
+    <div><div>${esc(c.name)}</div>${c.email ? `<div class="field-hint">${esc(c.email)}</div>` : ''}</div></div>`).join('');
+}
+function suggestKey(e) {
+  const list = document.getElementById('custSuggest');
+  const items = list.hidden ? [] : [...list.children];
+  if (!items.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    suggestIdx = Math.max(0, Math.min(items.length - 1, suggestIdx + (e.key === 'ArrowDown' ? 1 : -1)));
+    items.forEach((el, i) => el.classList.toggle('on', i === suggestIdx));
+  } else if (e.key === 'Enter' && suggestIdx >= 0) {
+    e.preventDefault();
+    pickCustomer(items[suggestIdx].dataset.id);
+  } else if (e.key === 'Escape') list.hidden = true;
+}
+function pickCustomer(id) {
+  const c = customers.find(x => String(x.id) === String(id));
+  if (!c) return;
+  document.getElementById('f-customer').value = c.name;
   syncForm();
-  editing.header.customerId = c ? String(c.id) : '';
-  if (c && c.address && !editing.header.address) editing.header.address = c.address;
+  editing.header.customerId = String(c.id);
+  if (c.address && !editing.header.address) { editing.header.address = c.address; editing.header.addrOk = true; }
   render();
+}
+// Updates in place: a re-render here would swallow the click that moved focus.
+function customerBlur() {
+  const input = document.getElementById('f-customer');
+  if (!editing || !input || !input.isConnected) return;
+  syncForm();
+  const h = editing.header;
+  document.getElementById('custSuggest').hidden = true;
+  document.getElementById('newCustomer').hidden = !(h.customer && !h.customerId);
+  input.className = h.customer ? (h.customerId ? 'cust-linked' : 'cust-new') : '';
+  const c = customers.find(x => String(x.id) === h.customerId);
+  if (c && c.address && !h.address) {
+    document.getElementById('f-address').value = c.address;
+    syncForm();
+    setAddrOk(true);
+  }
+}
+
+/* ── Address: Google Places, as on the main site ───────────────────── */
+function setAddrOk(ok) {
+  editing.header.addrOk = ok;
+  const tick = document.getElementById('addrTick');
+  if (tick) tick.hidden = !ok;
+}
+function useCustomerAddress() {
+  const c = customers.find(x => String(x.id) === editing.header.customerId);
+  if (!c || !c.address) return;
+  document.getElementById('f-address').value = c.address;
+  syncForm();
+  setAddrOk(true);
+}
+function attachPlaces() {
+  const input = document.getElementById('f-address');
+  if (!input || input.dataset.gmaps) return;
+  if (typeof google === 'undefined' || !google.maps?.places) { setTimeout(attachPlaces, 500); return; }
+  input.dataset.gmaps = '1';
+  // each render makes a new input, so drop the previous one's dropdown
+  document.querySelectorAll('.pac-container').forEach(el => el.remove());
+  const ac = new google.maps.places.Autocomplete(input, { types: ['address'], componentRestrictions: { country: 'au' } });
+  ac.addListener('place_changed', () => {
+    const place = ac.getPlace();
+    if (!editing || !place || !place.formatted_address) return;
+    input.value = place.formatted_address;
+    syncForm();
+    setAddrOk(true);
+  });
 }
 
 // Other orders from the same customer, so you can hop between them.
@@ -2671,6 +2782,7 @@ function render() {
 
   if (view === 'calculator') calcRun();   // fill the results after the inputs exist
   capRelatedHeight();
+  attachPlaces();   // no-op unless the order form is up
 
   // Back arrow belongs to the phone detail view only.
   document.getElementById('backBtn').classList.toggle('hide', !(view === 'orders' && showDetail));
