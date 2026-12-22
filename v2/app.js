@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.14.3';
+const VERSION = '2.14.4';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -1088,7 +1088,7 @@ function orderForm() {
       <div class="card-body flush">
         ${editing.lines.map((l, i) => {
           const defs = opts.filter(d => String(d.cat_id) === String(l.catId));
-          return `<div class="form-line">
+          return `<div class="form-line${savedOrder(editing.lines).indexOf(l) % 2 ? ' alt' : ''}">
             <div class="form-line-hdr">
               <span class="form-line-n">Item ${savedOrder(editing.lines).indexOf(l) + 1}</span>
               <button class="btn sm ghost" onclick="removeLine(${i})" aria-label="Remove item ${savedOrder(editing.lines).indexOf(l) + 1}"><i class="ti ti-trash"></i></button>
