@@ -789,4 +789,4 @@ td.subtle{font-size:11px;}
 .compact .opt-colours .cpick-btn .sw-dot{width:100%;height:100%;border-radius:4px;}
 .compact .opt-colours .cpick-name,.compact .opt-colours .cpick-btn > i{display:none;}
 .compact .opt-colours .cpick:nth-child(4n+3) .cpick-menu,.compact .opt-colours .cpick:nth-child(4n) .cpick-menu{left:auto;}
-.compact .form-line.alt{background:color-mix(in srgb,white 6%,var(--surface));}
+.compact .form-line.alt{background:color-mix(in srgb,black 25%,var(--surface));}
