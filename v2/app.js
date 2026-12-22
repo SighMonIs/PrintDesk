@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.12.0';
+const VERSION = '2.13.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -347,14 +347,33 @@ let saving = false;
 
 function newLine() { return { catId: cats[0] ? String(cats[0].id) : '', qty: 1, price: cats[0] ? Number(cats[0].price) || 0 : 0, notes: '', options: '', model: '' }; }
 
+/* ── Unsaved new order ─────────────────────────────────────────────── */
+// Kept as you type, so leaving the form loses nothing; New order brings it
+// back. Cleared by saving or cancelling.
+// ponytail: one draft, this browser only; a table if it must follow you around.
+const DRAFT_KEY = 'v2_order_draft';
+const readDraft = () => { try { return JSON.parse(lsGet(DRAFT_KEY)); } catch (e) { return null; } };
+const draftState = () => JSON.stringify([editing.header, editing.lines]);
+function saveDraft() {
+  if (!editing || editing.orderId || !document.getElementById('f-customer')) return;
+  syncForm();
+  // an untouched form is not worth keeping
+  if (draftState() !== editing.blank) lsSet(DRAFT_KEY, JSON.stringify(editing));
+}
+// These bubble here after the control's own handler has run.
+['input', 'change', 'click'].forEach(t => document.addEventListener(t, saveDraft));
+
 function openNewOrder() {
   if (!cats.length) { toast('Add a product in the main site first', 'err'); return; }
-  editing = {
+  const draft = readDraft();
+  editing = draft || {
     orderId: null,
     header: { customer: '', customerId: '', address: '', addrOk: false, date: todayDMY(), delivery: (deliveryOptions[0] || {}).name || '', payment: '', hold: '' },
     lines: [newLine()]
   };
-  view = 'orders'; showDetail = true; render();
+  view = 'orders'; showDetail = true; record = null; render();
+  if (draft) toast('Picked up your unsaved order');
+  else { syncForm(); editing.blank = draftState(); }
   document.getElementById('f-customer').focus();
 }
 
@@ -376,7 +395,13 @@ function openEditOrder(id) {
   view = 'orders'; showDetail = true; render();
 }
 
-function closeEditor() { editing = null; render(); }
+async function closeEditor() {
+  if (editing && !editing.orderId && readDraft()) {
+    if (!await askConfirm('Discard this unsaved order?', 'Discard')) return;
+    lsSet(DRAFT_KEY, '');
+  }
+  editing = null; render();
+}
 
 function addLine() { syncForm(); editing.lines.push(newLine()); render(); }
 function removeLine(i) {
@@ -563,6 +588,7 @@ async function saveOrder() {
     rows = rows.filter(r => String(r.order_id) !== String(orderId)).concat(newRows);
     group();
     selected = orderId;
+    if (!isEdit) lsSet(DRAFT_KEY, '');
     editing = null;
     toast((isEdit ? 'Saved ' : 'Created ') + orderNo(orderId));
   } catch (e) {
@@ -1199,7 +1225,7 @@ function attachPlaces() {
     const place = ac.getPlace();
     if (!input.isConnected || !place || !place.formatted_address) return;
     input.value = place.formatted_address;
-    if (input.id === 'f-address') { syncForm(); setAddrOk(true); }
+    if (input.id === 'f-address') { syncForm(); setAddrOk(true); saveDraft(); }
     else document.getElementById('addrTick').hidden = false;
   });
 }
@@ -2825,6 +2851,11 @@ function render() {
   if (view === 'calculator') calcRun();   // fill the results after the inputs exist
   capRelatedHeight();
   attachPlaces();   // no-op unless the order form is up
+
+  const kept = !!readDraft();
+  const newBtn = document.getElementById('newBtn');
+  newBtn.title = kept ? 'Resume unsaved order' : 'New order';
+  newBtn.innerHTML = `<i class="ti ${kept ? 'ti-pencil' : 'ti-plus'}"></i><span class="not-mobile">${kept ? 'Resume order' : 'New order'}</span>`;
 
   // Back arrow belongs to the phone detail view only.
   document.getElementById('backBtn').classList.toggle('hide', !(view === 'orders' && showDetail));
