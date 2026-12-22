@@ -12,7 +12,7 @@ let layerConfig = [], inputs = [];
 const fontCache = new Map(); // key ('builtin' or font.id) -> opentype Font
 let builtinFontPromise = null;
 
-function loadBuiltinFont(url = '../badge/LEGO.TTF') {
+function loadBuiltinFont(url = '../badge/LEGO-Extended.ttf') {
   if (fontCache.has('builtin')) return Promise.resolve(fontCache.get('builtin'));
   if (builtinFontPromise) return builtinFontPromise;
   builtinFontPromise = new Promise((resolve, reject) => {

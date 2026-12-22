@@ -22,7 +22,7 @@ function loadBuiltinFont(){
   if(fontCache.has('builtin')) return Promise.resolve(fontCache.get('builtin'));
   if(builtinFontPromise) return builtinFontPromise;
   builtinFontPromise=new Promise((resolve,reject)=>{
-    opentype.load('../badge/LEGO.TTF',(err,f)=>{ if(err){ reject(err); return; } fontCache.set('builtin',f); resolve(f); });
+    opentype.load('../badge/LEGO-Extended.ttf',(err,f)=>{ if(err){ reject(err); return; } fontCache.set('builtin',f); resolve(f); });
   });
   return builtinFontPromise;
 }

@@ -131,7 +131,7 @@ const FONT_SIZE_MM = 49;
 const HOLE_W       = 46;
 const HOLE_H       = 14;
 const SCALE        = 1000;
-const FONT_PATH    = 'LEGO.TTF';
+const FONT_PATH    = '../badge/LEGO-Extended.ttf';
 
 let font = null, timer = null;
 

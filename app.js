@@ -1036,8 +1036,8 @@ function _bmModelForCategory(catId) {
 async function _loadBadgemakerDeps() {
   if (_bmDepsReady) return;
   await _loadBadge3mfDeps();
-  await _loadScript('badgemaker/geometry.js?v=1.7.56');
-  await loadBuiltinFont('badge/LEGO.TTF');
+  await _loadScript('badgemaker/geometry.js?v=1.7.60');
+  await loadBuiltinFont('badge/LEGO-Extended.ttf');
   _bmDepsReady = true;
 }
 

@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.14.4';
+const VERSION = '2.15.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -1544,7 +1544,7 @@ async function loadBadgeDeps() {
   await loadScript('https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js');
   await loadScript('../shared/3mf.js?v=' + VERSION);
   await loadScript('../badgemaker/geometry.js?v=' + VERSION);
-  await loadBuiltinFont('../badge/LEGO.TTF');
+  await loadBuiltinFont('../badge/LEGO-Extended.ttf');
   badgeDepsReady = true;
 }
 
