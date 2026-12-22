@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -368,7 +368,7 @@ function openEditOrder(id) {
       hold: (o.status === 'On Hold' || o.status === 'Cancelled') ? o.status : ''
     },
     lines: o.lines.map(l => ({
-      catId: String(l.cat_id || ''), qty: Number(l.qty) || 1, price: Number(l.price) || 0,
+      oid: String(l.id), catId: String(l.cat_id || ''), qty: Number(l.qty) || 1, price: Number(l.price) || 0,
       notes: l.notes || '', options: l.options || '', model: l.model || ''
     }))
   };
@@ -453,6 +453,26 @@ function syncForm() {
 const isColourOpt = d => d.display === 'colour'
   || d.name.toLowerCase().includes('colour') || d.name.toLowerCase().includes('color');
 
+// An option flagged multi_item turns "Alice, Bob" into one line per value,
+// paired across fields, the way the main site does it. Only the first copy
+// keeps oid, so saved progress stays with one row.
+function expandMultiItems(lines) {
+  return lines.flatMap(l => {
+    const multi = opts.filter(d => String(d.cat_id) === String(l.catId) && d.multi_item && d.display === 'text' && !isColourOpt(d))
+      .map(d => d.name);
+    const parts = String(l.options || '').split('||').map(p => {
+      const k = p.slice(0, p.indexOf(':'));
+      const vals = multi.includes(k) ? p.slice(k.length + 1).split(',').map(s => s.trim()).filter(Boolean) : [];
+      return { p, k, vals };
+    });
+    const n = Math.max(1, ...parts.map(x => x.vals.length));
+    return Array.from({ length: n }, (_, j) => ({
+      ...l, oid: j ? null : l.oid,
+      options: parts.map(x => x.vals.length ? x.k + ':' + x.vals[Math.min(j, x.vals.length - 1)] : x.p).join('||')
+    }));
+  });
+}
+
 /* ── Save ──────────────────────────────────────────────────────────── */
 function validate() {
   const errs = [];
@@ -481,12 +501,13 @@ async function saveOrder() {
     const orderId = editing.orderId || await nextOrderIdChecked();
     const h = editing.header;
 
-    // Carry the untouched workflow fields across an edit, matched by row id.
+    // Carry the untouched workflow fields across an edit. Matched on the row id
+    // the line was loaded with, so splitting or removing a line can't shift them.
     const prevById = new Map((prev ? prev.lines : []).map(l => [String(l.id), l]));
     const qtyChanges = [];
-    const newRows = editing.lines.map((l, i) => {
+    const newRows = expandMultiItems(editing.lines).map((l, i) => {
       const id = makeRowId(orderId, i);
-      const old = prevById.get(id);
+      const old = prevById.get(l.oid);
       let status = old ? old.status : 'Pending';
       if (h.hold) status = h.hold;
       else if (status === 'On Hold' || status === 'Cancelled') status = 'Pending';
@@ -915,7 +936,8 @@ function optionFieldHtml(i, d) {
   if (d.display === 'text') {
     return `<div class="form-row">${label}
       <input type="text" id="opt-${i}-${d.id}" value="${esc(v)}" ${d.force_caps ? 'style="text-transform:uppercase"' : ''}
-        placeholder="${esc(d.name)}…"></div>`;
+        placeholder="${esc(d.name)}…${d.multi_item ? ' (commas make one item each)' : ''}"
+        ${d.multi_item ? 'oninput="syncForm();updateFormTotal()"' : ''}></div>`;
   }
 
   const items = String(d.options || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -933,8 +955,7 @@ function optionFieldHtml(i, d) {
 function orderForm() {
   const h = editing.header;
   const isEdit = !!editing.orderId;
-  const total = editing.lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0)
-    + (Number(delivery(h.delivery).price) || 0);
+  const total = formTotal();
 
   return `<div class="detail">
     <div class="detail-hdr">
@@ -1026,12 +1047,14 @@ function orderForm() {
 }
 
 // Cheap live total — avoids re-rendering (and losing focus) on every keystroke.
+function formTotal() {
+  return expandMultiItems(editing.lines).reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0)
+    + (Number(delivery(editing.header.delivery).price) || 0);
+}
 function updateFormTotal() {
   if (!editing) return;
-  const t = editing.lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0)
-    + (Number(delivery(editing.header.delivery).price) || 0);
   const el = document.getElementById('formTotal');
-  if (el) el.textContent = money(t);
+  if (el) el.textContent = money(formTotal());
 }
 
 // Picking a known customer fills in their address and links the record.
