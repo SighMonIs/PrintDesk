@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.14.0';
+const VERSION = '2.14.1';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -345,7 +345,10 @@ async function reconcileQty(line, prevQty, orderId) {
 let editing = null;   // {orderId|null, header:{…}, lines:[…]}
 let saving = false;
 
-function newLine() { return { catId: cats[0] ? String(cats[0].id) : '', qty: 1, price: cats[0] ? Number(cats[0].price) || 0 : 0, notes: '', options: '', model: '' }; }
+function newLine() { return { catId: cats[0] ? String(cats[0].id) : '', qty: 1, price: cats[0] ? Number(cats[0].price) || 0 : 0, notes: '', options: '', model: '', added: true }; }
+// Items added in the form sit at the top of it, but are numbered and saved
+// after the existing ones, in the order they were added.
+const savedOrder = lines => [...lines.filter(l => !l.added), ...lines.filter(l => l.added).reverse()];
 
 /* ── Unsaved new order ─────────────────────────────────────────────── */
 // Kept as you type, so leaving the form loses nothing; New order brings it
@@ -403,7 +406,7 @@ async function closeEditor() {
   editing = null; render();
 }
 
-function addLine() { syncForm(); editing.lines.push(newLine()); render(); }
+function addLine() { syncForm(); editing.lines.unshift(newLine()); render(); }
 function removeLine(i) {
   syncForm();
   if (editing.lines.length === 1) { toast('An order needs at least one item', 'err'); return; }
@@ -513,7 +516,7 @@ function validate() {
   const h = editing.header;
   if (!h.customerId && h.nc && formatPhone(h.nc.phone) === null) errs.push('Check the phone number');
   if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(editing.header.date)) errs.push('Date must be dd/mm/yyyy');
-  editing.lines.forEach((l, i) => {
+  savedOrder(editing.lines).forEach((l, i) => {
     if (!l.catId) errs.push('Item ' + (i + 1) + ' has no product');
     if (!(l.qty > 0)) errs.push('Item ' + (i + 1) + ' needs a quantity');
   });
@@ -554,7 +557,7 @@ async function saveOrder() {
     // the line was loaded with, so splitting or removing a line can't shift them.
     const prevById = new Map((prev ? prev.lines : []).map(l => [String(l.id), l]));
     const qtyChanges = [];
-    const newRows = expandMultiItems(editing.lines).map((l, i) => {
+    const newRows = expandMultiItems(savedOrder(editing.lines)).map((l, i) => {
       const id = makeRowId(orderId, i);
       const old = prevById.get(l.oid);
       let status = old ? old.status : 'Pending';
@@ -1084,8 +1087,8 @@ function orderForm() {
           const defs = opts.filter(d => String(d.cat_id) === String(l.catId));
           return `<div class="form-line">
             <div class="form-line-hdr">
-              <span class="form-line-n">Item ${i + 1}</span>
-              <button class="btn sm ghost" onclick="removeLine(${i})" aria-label="Remove item ${i + 1}"><i class="ti ti-trash"></i></button>
+              <span class="form-line-n">Item ${savedOrder(editing.lines).indexOf(l) + 1}</span>
+              <button class="btn sm ghost" onclick="removeLine(${i})" aria-label="Remove item ${savedOrder(editing.lines).indexOf(l) + 1}"><i class="ti ti-trash"></i></button>
             </div>
             <div class="form-grid">
               <div class="form-row"><label for="l-cat-${i}">Product</label>
