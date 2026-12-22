@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.11.0';
+const VERSION = '2.12.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -485,6 +485,8 @@ function validate() {
   const errs = [];
   if (!editing.header.customer) errs.push('Customer name is required');
   if (!editing.header.address) errs.push('Address is required');
+  const h = editing.header;
+  if (!h.customerId && h.nc && formatPhone(h.nc.phone) === null) errs.push('Check the phone number');
   if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(editing.header.date)) errs.push('Date must be dd/mm/yyyy');
   editing.lines.forEach((l, i) => {
     if (!l.catId) errs.push('Item ' + (i + 1) + ' has no product');
@@ -516,6 +518,7 @@ async function saveOrder() {
       const ids = await sbGet('customers', '?select=id');
       if (!Array.isArray(ids)) throw new Error('Could not read customers');
       const rec = { id: seqId(ids, 'CUST', 4), name: h.customer, email: '', phone: '', notes: '', ...h.nc, address: h.address };
+      rec.phone = formatPhone(rec.phone);
       await sbUpsert('customers', rec);
       customers.push(rec);
       customers.sort((a, b) => a.name.localeCompare(b.name));
@@ -1005,7 +1008,7 @@ function orderForm() {
         <div class="form-grid" id="newCustomer" ${h.customer && !h.customerId ? '' : 'hidden'}>
           <span class="field-hint"><i class="ti ti-user-plus"></i> New customer — saved with the order. Details are optional.</span>
           <div class="form-row"><label for="nc-email">Email</label><input type="email" id="nc-email" value="${esc((h.nc || {}).email || '')}"></div>
-          <div class="form-row"><label for="nc-phone">Phone</label><input type="tel" id="nc-phone" value="${esc((h.nc || {}).phone || '')}"></div>
+          <div class="form-row"><label for="nc-phone">Phone</label><input type="tel" id="nc-phone" inputmode="tel" value="${esc((h.nc || {}).phone || '')}" onchange="tidyPhone(this)"></div>
           <div class="form-row"><label for="nc-notes">Customer notes</label><input type="text" id="nc-notes" value="${esc((h.nc || {}).notes || '')}"></div>
         </div>
         <div class="form-row"><label for="f-address">Address</label>
@@ -1147,6 +1150,29 @@ function customerBlur() {
   }
 }
 
+/* ── Phone numbers ─────────────────────────────────────────────────── */
+// Australian numbers get the usual spacing, other +countries stay as typed.
+// '' for blank, null for something that isn't a phone number.
+function formatPhone(s) {
+  const raw = String(s || '').trim();
+  if (!raw) return '';
+  if (/[^\d\s()+.-]/.test(raw)) return null;
+  let d = raw.replace(/\D/g, '');
+  const intl = raw.startsWith('+');
+  if (intl && !d.startsWith('61')) return d.length >= 8 && d.length <= 15 ? raw : null;
+  if (intl) d = '0' + d.slice(2).replace(/^0/, '');
+  const m = d.match(/^(04\d\d)(\d{3})(\d{3})$/) || d.match(/^(0[2378])(\d{4})(\d{4})$/)
+    || d.match(/^(1[38]00)(\d{3})(\d{3})$/) || d.match(/^(13)(\d\d)(\d\d)$/);
+  if (!m) return null;
+  const out = m.slice(1).join(' ');
+  return intl ? '+61 ' + out.slice(1) : out;
+}
+function tidyPhone(input) {
+  const f = formatPhone(input.value);
+  if (f !== null) input.value = f;
+  input.classList.toggle('bad', f === null);
+}
+
 /* ── Address: Google Places, as on the main site ───────────────────── */
 function setAddrOk(ok) {
   editing.header.addrOk = ok;
@@ -1161,7 +1187,8 @@ function useCustomerAddress() {
   setAddrOk(true);
 }
 function attachPlaces() {
-  const input = document.getElementById('f-address');
+  // the order form's field, or the customer editor's
+  const input = document.getElementById('f-address') || document.getElementById('r-address');
   if (!input || input.dataset.gmaps) return;
   if (typeof google === 'undefined' || !google.maps?.places) { setTimeout(attachPlaces, 500); return; }
   input.dataset.gmaps = '1';
@@ -1170,10 +1197,10 @@ function attachPlaces() {
   const ac = new google.maps.places.Autocomplete(input, { types: ['address'], componentRestrictions: { country: 'au' } });
   ac.addListener('place_changed', () => {
     const place = ac.getPlace();
-    if (!editing || !place || !place.formatted_address) return;
+    if (!input.isConnected || !place || !place.formatted_address) return;
     input.value = place.formatted_address;
-    syncForm();
-    setAddrOk(true);
+    if (input.id === 'f-address') { syncForm(); setAddrOk(true); }
+    else document.getElementById('addrTick').hidden = false;
   });
 }
 
@@ -1844,7 +1871,7 @@ const FORMS = {
       { k: 'name', label: 'Name', required: true },
       { k: 'email', label: 'Email', type: 'email' },
       { k: 'phone', label: 'Phone', type: 'tel' },
-      { k: 'address', label: 'Address', type: 'textarea' },
+      { k: 'address', label: 'Address', type: 'address' },
       { k: 'notes', label: 'Notes', type: 'textarea' }
     ]
   },
@@ -1937,6 +1964,12 @@ async function saveRecord() {
   const spec = FORMS[record.kind];
   const missing = spec.fields.filter(f => f.required && !record.data[f.k]);
   if (missing.length) { toast(missing[0].label + ' is required', 'err'); return; }
+  const tel = spec.fields.find(f => f.type === 'tel');
+  if (tel) {
+    const phone = formatPhone(record.data[tel.k]);
+    if (phone === null) { toast('Check the phone number', 'err'); return; }
+    record.data[tel.k] = phone;
+  }
   if (record.kind === 'product' && record.opts.some(o => !o.name)) { toast('Every option needs a name', 'err'); return; }
 
   const btn = document.getElementById('recSave');
@@ -2022,6 +2055,15 @@ function recordForm() {
       return `<div class="form-row"><label for="r-${f.k}">${esc(f.label)}</label>
         <textarea id="r-${f.k}" rows="2">${esc(v)}</textarea></div>`;
     }
+    if (f.type === 'address') {
+      return `<div class="form-row"><label for="r-${f.k}">${esc(f.label)}</label>
+        <div class="addr-row">
+          <input type="text" id="r-${f.k}" value="${esc(String(v).split(/\s*\n\s*/).join(', '))}" autocomplete="off"
+            placeholder="Address or location note…" oninput="document.getElementById('addrTick').hidden=true">
+          <i class="ti ti-map-pin-check addr-tick" id="addrTick" ${v ? '' : 'hidden'}></i>
+        </div>
+        <span class="field-hint">Pick a suggestion for a checked address, or type any location note.</span></div>`;
+    }
     if (f.type === 'colour') {
       return `<div class="form-row"><label for="r-${f.k}">${esc(f.label)}</label>
         <div class="hexrow">
@@ -2033,7 +2075,7 @@ function recordForm() {
     }
     const type = f.type === 'number' ? 'number' : f.type || 'text';
     const extra = f.type === 'number' ? ' min="0" step="0.01" inputmode="decimal"'
-      : f.type === 'email' ? ' inputmode="email"' : f.type === 'tel' ? ' inputmode="tel"' : '';
+      : f.type === 'email' ? ' inputmode="email"' : f.type === 'tel' ? ' inputmode="tel" onchange="tidyPhone(this)"' : '';
     return `<div class="form-row"><label for="r-${f.k}">${esc(f.label)}</label>
       <input type="${type}" id="r-${f.k}" value="${esc(v)}"${extra}>
       ${f.hint ? `<span class="field-hint">${esc(f.hint)}</span>` : ''}</div>`;

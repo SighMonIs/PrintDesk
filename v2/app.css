@@ -751,3 +751,4 @@ td.subtle{font-size:11px;}
 .pac-item:hover,.pac-item-selected{background:var(--surface3)!important;}
 .pac-item-query{color:#fff!important;font-size:13px!important;}
 .pac-icon{display:none!important;}
+.form-row input.bad{border-color:var(--red);}
