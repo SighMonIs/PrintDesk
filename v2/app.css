@@ -781,3 +781,11 @@ td.subtle{font-size:11px;}
 @media (max-width:760px){
   .compact .form-row input,.compact .form-row select,.compact .stepper input{height:34px;font-size:16px;}
 }
+
+/* order form colours: four swatches on one line, the name is in the tooltip */
+.compact .opt-colours{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
+.compact .opt-colours .cpick{min-width:0;}
+.compact .opt-colours .cpick-btn{padding:3px;}
+.compact .opt-colours .cpick-btn .sw-dot{width:100%;height:100%;border-radius:4px;}
+.compact .opt-colours .cpick-name,.compact .opt-colours .cpick-btn > i{display:none;}
+.compact .opt-colours .cpick:nth-child(4n+3) .cpick-menu,.compact .opt-colours .cpick:nth-child(4n) .cpick-menu{left:auto;}

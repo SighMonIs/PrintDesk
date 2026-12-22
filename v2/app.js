@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.14.1';
+const VERSION = '2.14.2';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -915,7 +915,7 @@ function colourPicker(id, selectedName) {
   const cur = usable.find(c => c.name === selectedName);
   return `<div class="cpick" id="w-${id}">
     <input type="hidden" id="${id}" value="${esc(selectedName || '')}">
-    <button type="button" class="cpick-btn" onclick="toggleColourMenu('${id}')" aria-haspopup="listbox">
+    <button type="button" class="cpick-btn" onclick="toggleColourMenu('${id}')" aria-haspopup="listbox" title="${esc(selectedName || 'none')}" aria-label="Colour: ${esc(selectedName || 'none')}">
       <span class="sw-dot" style="--sw:${esc(cur ? cur.code : 'transparent')}${cur ? '' : ';border-style:dashed'}"></span>
       <span class="cpick-name">${esc(selectedName || '—')}</span>
       <i class="ti ti-chevron-down"></i>
@@ -956,6 +956,8 @@ function chooseColour(id, name) {
   const c = colours.find(x => x.name === name);
   const btn = document.querySelector('#w-' + id + ' .cpick-btn');
   btn.querySelector('.cpick-name').textContent = name || '—';
+  btn.title = name || 'none';
+  btn.setAttribute('aria-label', 'Colour: ' + (name || 'none'));
   const dot = btn.querySelector('.sw-dot');
   dot.style.setProperty('--sw', c ? c.code : 'transparent');
   dot.style.borderStyle = c ? 'solid' : 'dashed';
