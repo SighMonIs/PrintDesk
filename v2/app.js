@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.15.1';
+const VERSION = '2.16.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -850,8 +850,13 @@ function orderDetail(o) {
                 ${attrs.map(a => a.colours
                   ? `<span class="attr">${esc(a.name)} ${a.colours.map(n => `<span class="sw" style="--sw:${esc(colourCode(n))}" title="${esc(n)}"></span>`).join('')}</span>`
                   : `<span class="attr">${esc(a.name)} <b>${esc(a.value)}</b></span>`).join('')}
-                ${hasBadgeTemplate(l.cat_id) ? `<button class="btn sm ghost badge-btn" onclick="generateBadge('${esc(o.id)}','${esc(l.id)}')" title="Download .3mf">
-                  <i class="ti ti-badge"></i> 3MF</button>` : ''}
+                ${hasBadgeTemplate(l.cat_id) ? `<span class="split">
+                  <button class="btn sm ghost badge-btn" onclick="generateBadge('${esc(o.id)}','${esc(l.id)}')" title="Download .3mf"><i class="ti ti-badge"></i> 3MF</button>
+                  <details class="split-more"><summary class="btn sm ghost badge-btn" title="More options"><i class="ti ti-chevron-down"></i></summary>
+                    <div class="split-menu">
+                      <button class="btn sm ghost" onclick="generateBadge('${esc(o.id)}','${esc(l.id)}')"><i class="ti ti-download"></i> Download 3MF</button>
+                      <button class="btn sm ghost" onclick="editBadge('${esc(o.id)}','${esc(l.id)}')"><i class="ti ti-pencil"></i> Edit in BadgeMak3r</button>
+                    </div></details></span>` : ''}
               </div>` : ''}
               ${l.notes ? `<div class="line-note"><i class="ti ti-note"></i>${esc(l.notes)}</div>` : ''}
             </div>
@@ -1623,6 +1628,24 @@ async function generateBadge(orderId, rowId) {
     toast('Badge failed: ' + errMsg(e), 'err');
   }
 }
+
+// Hands one line to BadgeMak3r, which opens an editable copy of its model
+// with the order's values filled in. localStorage rather than the URL so
+// customer details never reach server logs.
+function editBadge(orderId, rowId) {
+  const o = orders.find(x => x.id === orderId);
+  const l = o && o.lines.find(x => String(x.id) === String(rowId));
+  if (!l) return;
+  const opts = optsMap(l);
+  localStorage.setItem('bm_order_edit', JSON.stringify({
+    catId: l.cat_id, opts, name: badgeName(opts),
+    info: [['Customer', o.customer], ['Order', o.no || o.id], ['Date', o.date], ['Item', catName(l.cat_id)], ['Qty', l.qty],
+      ...Object.entries(opts), ['Item notes', l.notes]]
+  }));
+  window.open('../badgemaker/#order', '_blank');
+}
+document.addEventListener('click', e => document.querySelectorAll('.split-more[open]')
+  .forEach(d => { if (!d.contains(e.target) || e.target.closest('.split-menu')) d.open = false; }));
 
 /* ── Batch ─────────────────────────────────────────────────────────── */
 // Duplicate names in one order get " 2", " 3"… so files don't overwrite.

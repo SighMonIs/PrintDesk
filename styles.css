@@ -831,6 +831,12 @@ input[type=number]{-moz-appearance:textfield;}
 }
 .sort-btn-main:hover{border-color:currentColor;}
 .sort-btn-main:active{transform:translateY(1px);}
+.split{display:inline-flex;align-items:center;}
+.split-more{position:relative;}
+.split-more summary{list-style:none;cursor:pointer;}
+.split-more summary::-webkit-details-marker{display:none;}
+.split-menu{position:absolute;top:100%;right:0;z-index:20;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:4px;white-space:nowrap;background:var(--surface2);border:1px solid var(--border);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.4);}
+.split-menu .sort-btn-main{justify-content:flex-start;}
 .sort-btn-main.text-red{color:var(--red);}
 .sort-btn-group .sort-btn-main{border:1px solid transparent;box-shadow:none;border-radius:0;}
 .sort-btn-group .sort-btn-main:active{transform:none;}

@@ -1246,6 +1246,24 @@ async function generateBadge(item) {
   }
 }
 
+// Hands one order item to BadgeMak3r, which opens an editable copy of its
+// model with the order's values filled in. localStorage rather than the URL so
+// customer details never reach server logs.
+function editBadge(rowId) {
+  const row = orders.find(r => String(r.id) === String(rowId));
+  if (!row) return;
+  const opts = {};
+  String(row.options || '').split('||').forEach(p => { const i = p.indexOf(':'); if (i >= 0) opts[p.slice(0, i).trim()] = p.slice(i + 1).trim(); });
+  localStorage.setItem('bm_order_edit', JSON.stringify({
+    catId: row.catId, opts, name: _itemName({ opts }),
+    info: [['Customer', row.customer], ['Order', row.orderId], ['Date', row.date], ['Item', cats.find(c => String(c.id) === String(row.catId))?.name], ['Qty', row.qty],
+      ...Object.entries(opts), ['Item notes', row.notes]]
+  }));
+  window.open('badgemaker/#order', '_blank');
+}
+document.addEventListener('click', e => document.querySelectorAll('.split-more[open]')
+  .forEach(d => { if (!d.contains(e.target) || e.target.closest('.split-menu')) d.open = false; }));
+
 // ── Invoice PDF ─────────────────────────────────────────────
 let _jsPDFReady = false;
 async function _loadJsPDF(){

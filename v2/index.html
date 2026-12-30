@@ -9,7 +9,7 @@
 <title>OrderDesk — PrintDesk v2</title>
 <link rel="preload" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.46.0/dist/fonts/tabler-icons.woff2?v3.46.0" as="font" type="font/woff2" crossorigin="anonymous">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.46.0/dist/tabler-icons.min.css" integrity="sha384-ND+q1IVc0KDElX60dZaqKc7Xl9cdxd2PpU2JfVUHcurCkFVtVLFdt9vJfxtHSL3p" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=2.15.1">
+<link rel="stylesheet" href="app.css?v=2.16.0">
 <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBETfOa0gAqNtoTnQ5BodrAi6bk2HCD_8c&libraries=places&loading=async" async defer></script>
 <script src="../config.js"></script>
 <script>window.CONFIG = window.CONFIG || { SUPABASE_URL: '', SUPABASE_KEY: '' };</script>
@@ -53,12 +53,22 @@
     </div>
     <div class="rail-nav" id="railNav"></div>
     <div class="rail-end">
-      <button class="rail-item" id="railSettings" onclick="go('settings')"><i class="ti ti-settings"></i><span>Settings</span></button>
+      <details class="split-more builders">
+        <summary class="rail-item" title="Builders"><i class="ti ti-tools"></i><span class="full">Builders</span><i class="ti ti-chevron-right full"></i></summary>
+        <div class="split-menu">
+          <a class="rail-item" href="../badge/" target="_blank" rel="noopener"><i class="ti ti-shopping-bag"></i>Shop badge models</a>
+          <a class="rail-item" href="../badgemaker/" target="_blank" rel="noopener"><i class="ti ti-stars"></i>BadgeMak3r</a>
+          <a class="rail-item" href="../beadmaker/" target="_blank" rel="noopener"><i class="ti ti-circles"></i>BeadMak3r</a>
+          <a class="rail-item" href="../embosser/" target="_blank" rel="noopener"><i class="ti ti-rubber-stamp"></i>EmbossMak3r</a>
+          <a class="rail-item" href="../litho/" target="_blank" rel="noopener"><i class="ti ti-christmas-tree"></i>LithoMak3r</a>
+        </div>
+      </details>
+      <button class="rail-item" id="railSettings" onclick="go('settings')"><i class="ti ti-settings"></i><span class="full">Settings</span></button>
       <div class="rail-user" title="Signed in">
         <div class="avatar av-user" id="userChip">&nbsp;</div>
         <span id="userName"></span>
       </div>
-      <button class="rail-item" onclick="doLogout()"><i class="ti ti-logout"></i><span>Sign out</span></button>
+      <button class="rail-item" onclick="doLogout()"><i class="ti ti-logout"></i><span class="full">Sign out</span></button>
       <div class="rail-ver" id="railVer">v2.0.0</div>
     </div>
   </nav>
@@ -85,7 +95,7 @@
 <div class="toast" id="toast" style="display:none"></div>
 <div id="batchHost"></div>
 
-<script src="../shared/sb.js?v=2.15.1"></script>
-<script src="app.js?v=2.15.1"></script>
+<script src="../shared/sb.js?v=2.16.0"></script>
+<script src="app.js?v=2.16.0"></script>
 </body>
 </html>

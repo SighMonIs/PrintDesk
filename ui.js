@@ -1596,7 +1596,15 @@ function _buildDetailItemsHtml(rows) {
     }).filter(Boolean).join('');
 
     const badgeBtn = _hasBadgeTemplate(row.catId)
-      ? '<button class="sort-btn-main" title="Generate Badge" onclick="generateBadge(' + esc(JSON.stringify({catId: row.catId, opts: parsedOpts})) + ')"><i class="ti ti-badge"></i> Download</button>'
+      ? (() => {
+          const dl = 'generateBadge(' + esc(JSON.stringify({catId: row.catId, opts: parsedOpts})) + ')';
+          return '<span class="split">'
+            + '<button class="sort-btn-main" title="Generate Badge" onclick="' + dl + '"><i class="ti ti-badge"></i> Download</button>'
+            + '<details class="split-more"><summary class="sort-btn-main" title="More options"><i class="ti ti-chevron-down"></i></summary><div class="split-menu">'
+            + '<button class="sort-btn-main" onclick="' + dl + '"><i class="ti ti-download"></i> Download 3MF</button>'
+            + '<button class="sort-btn-main" onclick="editBadge(\'' + escJsAttr(String(row.id)) + '\')"><i class="ti ti-pencil"></i> Edit in BadgeMak3r</button>'
+            + '</div></details></span>';
+        })()
       : '';
 
     const searchText = [cat ? cat.name : '', Object.values(parsedOpts).join(' '), row.notes || ''].join(' ').toLowerCase();

@@ -125,6 +125,7 @@ async function revertChanges(){
   if(!ok) return;
   setStatus('Reverting…');
   if(currentModel?.id) await loadModel(currentModel.id);
+  else if(currentModel?.orderJob) await openOrderJob(currentModel.orderJob);
   else await loadModels();
   setStatus('Reverted','ok'); setTimeout(()=>setStatus(''),1500);
 }
@@ -141,6 +142,7 @@ async function loadCategories(){
 function syncCategorySelect(){
   const sel=document.getElementById('categorySelect');
   if(sel) sel.value = currentModel?.category_id || '';
+  showOrderInfo();   // every model switch passes through here
 }
 function onCategorySelect(){
   const val = document.getElementById('categorySelect').value || null;
@@ -292,10 +294,52 @@ const LS_LAST_MODEL = 'badgemaker_lastModelId';
 
 async function loadModels(){
   await refreshModelDropdown();
+  if(location.hash==='#order'){
+    const job = JSON.parse(localStorage.getItem('bm_order_edit') || 'null');
+    localStorage.removeItem('bm_order_edit');
+    history.replaceState(null, '', location.pathname);
+    if(job && await openOrderJob(job)) return;
+  }
   if(!models.length){ resetToNewModel(null); return; }
   const last = localStorage.getItem(LS_LAST_MODEL);
   const wanted = models.find(m => String(m.id) === String(last));
   await loadModel((wanted || models[0]).id);
+}
+
+// An order item sent over from PrintDesk: a copy of its category's model with
+// the order's values applied. No ids and no category, so Save can only create a
+// new model — the category's template is never overwritten.
+async function openOrderJob(job){
+  const model = models.find(m => m.category_id && String(m.category_id)===String(job.catId));
+  if(!model) return false;
+  const [rows, inputRows, allColours] = await Promise.all([
+    sbGet('badgemaker_layers', `?model_id=eq.${model.id}&order=layer_order`),
+    sbGet('badgemaker_inputs', `?model_id=eq.${model.id}&order=input_order`),
+    sbGet('colours', '?select=id,name,code'),   // orders may use a colour since marked unavailable
+  ]);
+  const m = modelFromRows(rows, inputRows);
+  const warnings = applyOrderBindings(m, job.opts, n => allColours.find(c => c.name.toLowerCase()===n.toLowerCase())?.code || null);
+  currentModel = { id:null, name:job.name, orderJob:job };
+  inputs = m.inputs.map(i => ({ ...i, id:null }));
+  layerConfig = m.layerConfig.map(l => ({ ...l, id:null, colourId: allColours.find(c => c.code===l.hex)?.id ?? l.colourId }));
+  deletedLayerIds = []; deletedInputIds = []; categoryOptions = [];
+  selectedLayerIndex = 0;
+  const sel = document.getElementById('modelSelect');
+  sel.add(new Option(`${job.name} (order)`, ''), 0); sel.value = '';
+  syncCategorySelect();
+  clearDirty(); buildInputListUI(); buildLayerListUI(); buildLayerEditorUI();
+  document.getElementById('exportBtn').disabled = false;
+  setStatus(warnings.join(' · '));
+  scheduleRender();
+  return true;
+}
+
+function showOrderInfo(){
+  const el = document.getElementById('orderInfo');
+  const info = currentModel?.orderJob?.info;
+  el.style.display = info ? '' : 'none';
+  el.innerHTML = info ? '<div class="panel-head"><span class="panel-title">Order</span></div>'
+    + info.filter(([,v]) => v).map(([k,v]) => `<div class="panel-hint"><b>${esc(k)}:</b> ${esc(String(v).replace(/\|/g, ', '))}</div>`).join('') : '';
 }
 
 async function onModelSelect(){
