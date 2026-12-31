@@ -357,9 +357,9 @@ code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1
 .form-row-pair > div{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;}
 /* Number stepper — the native spinner is hidden and replaced with buttons
    that are reachable on a phone and match the dark theme. */
-.form-row input[type=number]::-webkit-outer-spin-button,
-.form-row input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
-.form-row input[type=number]{-moz-appearance:textfield;appearance:textfield;}
+.stepper input[type=number]::-webkit-outer-spin-button,
+.stepper input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.stepper input[type=number]{-moz-appearance:textfield;appearance:textfield;}
 .stepper{
   display:flex;align-items:stretch;
   background:var(--surface2);border:1px solid var(--border2);
