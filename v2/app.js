@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.17.0';
+const VERSION = '2.18.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -48,7 +48,8 @@ let bmModels = [];      // BadgeMak3r models linked to a product
 
 let view = 'dashboard';
 let selected = null;
-let chip = 'open';   // restored from localStorage once lsGet is defined (see boot)
+let picks = new Set();   // ticked filters; none = open orders. Restored at boot.
+let filterOpen = false;
 let showDetail = false;   // phone: detail takes over the screen
 let relatedOpen = false;  // collapsed by default; restored from localStorage in boot()
 let loading = true;
@@ -685,13 +686,55 @@ function pick(id) {
   // If the current filter hides this order the list would quietly select a
   // different one, so following a link to a completed order while filtered
   // to Open landed you on someone else's order entirely.
-  if (!filtered().some(o => o.id === id)) chip = 'all';
+  if (!filtered().some(o => o.id === id)) picks = new Set(stageKeys());
   render();
 }
 function closeDetail() { if (editing) { editing = null; } else { showDetail = false; } render(); }
-// The chosen filter is remembered, which is what the main site's
-// "save as default filter" amounts to in a single-select world.
-function setChip(c) { chip = c; lsSet('v2_filter', c); render(); }
+/* ── List filter ───────────────────────────────────────────────────── */
+// Stages widen the list (any of them); Unpaid and Ageing narrow it. The choice
+// is remembered. ponytail: one comma-separated string in localStorage.
+const stageKeys = () => [...FLOW.map(f => f.k), ...Object.keys(OFF_FLOW)];
+const FLAGS = [['unpaid', 'Unpaid'], ['stale', 'Ageing']];
+function parsePicks(saved) {
+  if (saved === 'all') return new Set(stageKeys());   // value from the old single select
+  const known = new Set([...stageKeys(), ...FLAGS.map(f => f[0])]);
+  return new Set(String(saved || '').split(',').filter(k => known.has(k)));
+}
+function setPicks(keys) { picks = new Set(keys); lsSet('v2_filter', [...picks].join(',')); render(); }
+function togglePick(k, on) { const next = new Set(picks); next[on ? 'add' : 'delete'](k); setPicks(next); }
+function matchesPicks(o) {
+  const stages = stageKeys().filter(k => picks.has(k));
+  if (stages.length ? !stages.includes(o.status) : !isOpen(o)) return false;
+  if (picks.has('unpaid') && o.paid) return false;
+  return !picks.has('stale') || isStale(o);
+}
+function filterLabel() {
+  const stages = stageKeys().filter(k => picks.has(k));
+  const head = !stages.length ? 'Open' : stages.length === stageKeys().length ? 'All' : stages.map(k => meta(k).label).join(', ');
+  return [head, ...FLAGS.filter(f => picks.has(f[0])).map(f => f[1])].join(' · ');
+}
+function filterMenu() {
+  const row = (k, label, n) => `<label><input type="checkbox" ${picks.has(k) ? 'checked' : ''} onchange="togglePick('${esc(k)}',this.checked)">
+    <span>${esc(label)}</span><small>${n}</small></label>`;
+  return `<details class="filter-dd" ${filterOpen ? 'open' : ''} ontoggle="filterOpen=this.open">
+      <summary class="filter-select" aria-label="Filter orders"><span>${esc(filterLabel())}</span><i class="ti ti-chevron-down"></i></summary>
+      <div class="filter-menu">
+        <div class="filter-title">Stage <span>none ticked = open</span></div>
+        ${stageKeys().map(k => row(k, meta(k).label, orders.filter(o => o.status === k).length)).join('')}
+        <div class="filter-title">Only show</div>
+        ${row('unpaid', 'Unpaid', orders.filter(o => !o.paid && isOpen(o)).length)}
+        ${row('stale', 'Ageing', orders.filter(isStale).length)}
+        <div class="filter-btns">
+          <button class="btn sm" onclick="setPicks(stageKeys())">All orders</button>
+          <button class="btn sm" onclick="setPicks([])">Reset</button>
+        </div>
+      </div>
+    </details>
+    ${picks.size ? `<button class="btn icon" onclick="setPicks([])" title="Reset filter" aria-label="Reset filter"><i class="ti ti-filter-off"></i></button>` : ''}`;
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.filter-dd')) document.querySelectorAll('.filter-dd[open]').forEach(d => { d.open = false; filterOpen = false; });
+});
 
 /* ── Shared bits ───────────────────────────────────────────────────── */
 function pipeline(o) {
@@ -727,10 +770,7 @@ function query() { return (document.getElementById('globalSearch')?.value || '')
 function filtered() {
   const q = query();
   return orders.filter(o => {
-    if (chip === 'open' && !isOpen(o)) return false;
-    if (chip === 'stale' && !isStale(o)) return false;
-    if (chip === 'unpaid' && (o.paid || !isOpen(o))) return false;
-    if ((FLOW.some(f => f.k === chip) || OFF_FLOW[chip]) && o.status !== chip) return false;
+    if (!matchesPicks(o)) return false;
     if (!q) return true;
     const hay = [o.no, o.id, o.customer, o.notes, o.payment, o.delivery,
       ...o.lines.map(l => catName(l.cat_id) + ' ' + (l.options || ''))].join(' ').toLowerCase();
@@ -1290,24 +1330,12 @@ function relatedOrders(o) {
 
 function viewOrders() {
   const list = filtered();
-  const counts = k => orders.filter(o => o.status === k).length;
-  const chips = [
-    ['open', 'Open', orders.filter(isOpen).length],
-    ['stale', 'Ageing', orders.filter(isStale).length],
-    ['unpaid', 'Unpaid', orders.filter(o => !o.paid && isOpen(o)).length],
-    ...FLOW.map(f => [f.k, f.label, counts(f.k)]),
-    ['On Hold', 'On Hold', counts('On Hold')],
-    ['all', 'All', orders.length]
-  ];
   if (!list.find(o => o.id === selected)) selected = list.length ? list[0].id : null;
   const sel = orders.find(o => o.id === selected);
 
   return `<div class="pane-list">
       <div class="pane-list-hdr">
-        <select class="filter-select" aria-label="Filter orders" onchange="setChip(this.value)">
-          ${chips.map(([k, l, n]) =>
-            `<option value="${esc(k)}"${chip === k ? ' selected' : ''}>${esc(l)} (${n})</option>`).join('')}
-        </select>
+        ${filterMenu()}
       </div>
       <div class="pane-list-scroll">${list.length
         ? list.map(orderCard).join('')
@@ -1344,7 +1372,7 @@ function viewDashboard() {
     <div class="section-title">Pipeline<span class="right"><button class="btn sm ghost" onclick="go('queue')">Work queue</button></span></div>
     <div class="funnel">${FLOW.concat([{ k: 'On Hold', label: 'On Hold', c: '--muted', icon: 'ti-player-pause' }]).map(f => {
       const rs = orders.filter(o => o.status === f.k);
-      return `<button class="funnel-col" style="--fc:var(${f.c})" onclick="chip='${esc(f.k)}';go('orders')">
+      return `<button class="funnel-col" style="--fc:var(${f.c})" onclick="picks=new Set(['${esc(f.k)}']);go('orders')">
         <div class="fc-top"><i class="ti ${f.icon}"></i>${esc(f.label)}</div>
         <div class="fc-n">${rs.length}</div>
         <div class="fc-v">${money(rs.reduce((s, o) => s + o.total, 0))}</div>
@@ -2951,7 +2979,7 @@ function showApp() {
 }
 
 (async function boot() {
-  chip = lsGet('v2_filter') || 'open';
+  picks = parsePicks(lsGet('v2_filter'));
   relatedOpen = lsGet('v2_related_open') === '1';
   const ok = await restoreSession();
   document.getElementById('bootSplash').remove();
@@ -2975,6 +3003,7 @@ function _selftest() {
   console.assert(o1.subtotal === 50 && o1.total === 59, 'total adds delivery once');
   console.assert(o1.paid === false, 'order is paid only when every line is');
   console.assert(isOpen(o1) && !isOpen(orders.find(o => o.id === 'O2')), 'open excludes Complete');
+  console.assert(parsePicks('open').size === 0 && parsePicks('all').size === stageKeys().length && parsePicks('Pending,unpaid,junk').size === 2, 'saved filter parses');
   console.assert(stageIdx('On Hold') === -1 && meta('On Hold').label === 'On Hold', 'off-flow handled');
   console.assert(fmtDate('2026-01-05') === fmtDate('5/1/2026'), 'both stored date formats parse alike');
 
