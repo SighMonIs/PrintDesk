@@ -886,3 +886,4 @@ td.subtle{font-size:11px;}
 .compact .grid3{display:flex;flex-wrap:wrap;}
 .compact .grid3 > .card{flex:1 1 190px;min-width:0;}
 .compact .grid3 > .card.cust{flex:1.7 1 290px;}
+.line-prev.ghost svg{opacity:.35;}

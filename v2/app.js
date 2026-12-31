@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.28.0';
+const VERSION = '2.29.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -1779,7 +1779,15 @@ function fillFormPreviews() {
   if (!editing) return;
   document.querySelectorAll('.line-prev[data-form]').forEach(el => {
     const l = editing.lines[el.dataset.form];
-    if (l) paintPreview(el, l.catId, expandMultiItems([l])[0].options);
+    if (!l) return;
+    // Until the text is typed, show a faded badge that reads NAME.
+    let options = expandMultiItems([l])[0].options || '';
+    const have = optsMap({ options });
+    const texts = opts.filter(d => String(d.cat_id) === String(l.catId) && d.display === 'text' && !isColourOpt(d));
+    const empty = texts.filter(d => !have[d.name]);
+    el.classList.toggle('ghost', empty.length > 0 && empty.length === texts.length);
+    options = [options, ...empty.map(d => d.name + ':NAME')].filter(Boolean).join('||');
+    paintPreview(el, l.catId, options);
   });
 }
 let previewTimer;
