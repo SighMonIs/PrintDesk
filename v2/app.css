@@ -519,6 +519,7 @@ code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1
 .form-line-hdr .btn{margin-left:auto;}
 
 .totals{display:flex;flex-direction:column;gap:7px;padding:12px 14px;border-top:1px solid var(--border);}
+.totals.top{border-top:0;border-bottom:1px solid var(--border);}
 .totals-row{display:flex;font-size:12px;color:var(--muted);}
 .totals-row span:last-child{margin-left:auto;font-family:var(--mono);color:var(--text);}
 .totals-row.grand{font-size:13px;color:var(--text);font-weight:600;padding-top:7px;border-top:1px solid var(--border);}

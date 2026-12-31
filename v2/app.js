@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.25.0';
+const VERSION = '2.26.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -903,6 +903,11 @@ function orderDetail(o) {
         </div>` : ''}
       </div>
       <div class="card-body flush">
+        <div class="totals top">
+          <div class="totals-row"><span>Subtotal</span><span>${money(o.subtotal)}</span></div>
+          <div class="totals-row"><span>${esc(ship.name)}</span><span>${money(o.ship)}</span></div>
+          <div class="totals-row grand"><span>Total</span><span>${money(o.total)}</span></div>
+        </div>
         <div class="lines">${o.lines.map(l => {
           const attrs = parseOpts(l);
           const badge = hasBadgeTemplate(l.cat_id);
@@ -930,11 +935,6 @@ function orderDetail(o) {
             </div>
           </div>`;
         }).join('')}</div>
-        <div class="totals">
-          <div class="totals-row"><span>Subtotal</span><span>${money(o.subtotal)}</span></div>
-          <div class="totals-row"><span>${esc(ship.name)}</span><span>${money(o.ship)}</span></div>
-          <div class="totals-row grand"><span>Total</span><span>${money(o.total)}</span></div>
-        </div>
       </div>
     </div>
 
