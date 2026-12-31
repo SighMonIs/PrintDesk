@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.21.1';
+const VERSION = '2.21.3';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -479,7 +479,8 @@ function syncForm() {
       ? { email: val('nc-email').trim(), phone: val('nc-phone').trim(), notes: val('nc-notes').trim() }
       : was.nc,
     address: val('f-address').trim(),
-    date: val('f-date'),
+    // New orders have no date field: they are dated the day they're saved.
+    date: document.getElementById('f-date') ? val('f-date') : todayDMY(),
     delivery: val('f-delivery'),
     payment: val('f-payment'),
     hold: val('f-hold')
@@ -1158,8 +1159,8 @@ function orderForm() {
     <div class="card">
       <div class="card-hdr"><i class="ti ti-truck-delivery"></i><h3>Fulfilment &amp; payment</h3></div>
       <div class="card-body form-grid">
-        <div class="form-row"><label for="f-date">Date</label>
-          <input type="text" id="f-date" value="${esc(h.date)}" placeholder="dd/mm/yyyy" inputmode="numeric"></div>
+        ${isEdit ? `<div class="form-row"><label for="f-date">Date</label>
+          <input type="text" id="f-date" value="${esc(h.date)}" placeholder="dd/mm/yyyy" inputmode="numeric"></div>` : ''}
         <div class="form-row"><label for="f-delivery">Delivery</label>
           <select id="f-delivery" onchange="syncForm();render()">
             ${deliveryOptions.map(d => `<option value="${esc(d.name)}"${h.delivery === d.name ? ' selected' : ''}>${esc(d.name)} — ${money(d.price)}</option>`).join('')}
