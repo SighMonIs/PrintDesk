@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.22.1';
+const VERSION = '2.22.2';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -73,6 +73,7 @@ function parseDate(s) {
   return isNaN(t) ? null : new Date(t);
 }
 const fmtDate = s => { const d = parseDate(s); return d ? d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '—'; };
+const fmtDateLong = s => { const d = parseDate(s); return d ? d.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'; };
 const ageDays = o => { const d = parseDate(o.date); return d ? Math.floor((Date.now() - d) / 86400000) : null; };
 const isStale = o => isOpen(o) && o.status !== 'On Hold' && (ageDays(o) || 0) >= AGEING_DAYS;
 
@@ -846,7 +847,6 @@ function orderDetail(o) {
     || {};
   const cur = stageIdx(o.status);
   const next = cur < 0 ? FLOW[1] : FLOW[cur + 1];
-  const age = ageDays(o);
 
   return `<div class="detail">
 
@@ -870,7 +870,7 @@ function orderDetail(o) {
         <div class="card-hdr"><i class="ti ti-receipt"></i><h3>Order</h3></div>
         <div class="card-body kv">
           <div class="kv-row"><div class="k">Number</div><div class="v">${esc(o.no)}</div></div>
-          <div class="kv-row"><div class="k">Ordered</div><div class="v">${esc(fmtDate(o.date))}${age != null ? ` <span class="subtle">· ${age}d ago</span>` : ''}</div></div>
+          <div class="kv-row"><div class="k">Ordered</div><div class="v">${esc(fmtDateLong(o.date))}</div></div>
         </div>
       </div>
 
