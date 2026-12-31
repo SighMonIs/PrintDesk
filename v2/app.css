@@ -796,6 +796,8 @@ td.subtle{font-size:11px;}
 .compact .step-btn{width:30px;}
 .compact .cpick-btn{min-height:30px;height:30px;}
 .compact .form-line{padding:10px;}
+.save-addr{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;padding-left:86px;}
+.save-addr[hidden]{display:none;}
 .compact .totals{flex-direction:row;justify-content:flex-end;align-items:baseline;gap:18px;padding:8px 12px;}
 .compact .totals-row{gap:8px;}
 .compact .totals-row.grand{border:0;padding:0;}

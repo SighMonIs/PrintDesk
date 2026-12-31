@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.20.0';
+const VERSION = '2.21.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -474,6 +474,7 @@ function syncForm() {
     // An unchanged name keeps its link, even to an archived record.
     customerId: match ? String(match.id) : typed === was.customer ? was.customerId : '',
     addrOk: was.addrOk,
+    saveAddr: was.saveAddr,
     nc: document.getElementById('nc-email')
       ? { email: val('nc-email').trim(), phone: val('nc-phone').trim(), notes: val('nc-notes').trim() }
       : was.nc,
@@ -595,12 +596,20 @@ async function saveOrder() {
     }
     if (newRows[0].status === 'Complete') await consumeInventory(newRows, orderId);
 
+    let addrNote = '';
+    const target = addrTarget();
+    if (target && wantsAddrSaved()) {
+      const err = await sbPatch('customers', '?id=eq.' + encodeURIComponent(target.id), { address: h.address });
+      if (!err) target.address = h.address;
+      addrNote = err ? ' — but the address was not saved to the customer' : ' and saved the address to ' + target.name;
+    }
+
     rows = rows.filter(r => String(r.order_id) !== String(orderId)).concat(newRows);
     group();
     selected = orderId;
     if (!isEdit) lsSet(DRAFT_KEY, '');
     editing = null;
-    toast((isEdit ? 'Saved ' : 'Created ') + orderNo(orderId));
+    toast((isEdit ? 'Saved ' : 'Created ') + orderNo(orderId) + addrNote);
   } catch (e) {
     toast('Save failed: ' + e.message, 'err');
   } finally {
@@ -1140,6 +1149,9 @@ function orderForm() {
           </div>
           <span class="field-hint">Pick a suggestion for a checked address, or type any location note.</span>
         </div>
+        <label class="save-addr" id="saveAddr" ${addrTarget() ? '' : 'hidden'}>
+          <input type="checkbox" ${wantsAddrSaved() ? 'checked' : ''} onchange="editing.header.saveAddr=this.checked">
+          <span>Save this address to ${esc((addrTarget() || {}).name || '')}’s details</span></label>
       </div>
     </div>
 
@@ -1251,6 +1263,7 @@ function customerBlur() {
     syncForm();
     setAddrOk(true);
   }
+  updateSaveAddr();
 }
 
 /* ── Phone numbers ─────────────────────────────────────────────────── */
@@ -1277,10 +1290,28 @@ function tidyPhone(input) {
 }
 
 /* ── Address: Google Places, as on the main site ───────────────────── */
+// A linked customer with no saved address can have this one kept. Ticked once
+// the address is confirmed, unless the box has been changed by hand.
+const addrTarget = () => {
+  const c = customers.find(x => String(x.id) === editing.header.customerId);
+  return c && !c.address && editing.header.address ? c : null;
+};
+const wantsAddrSaved = () => editing.header.saveAddr ?? editing.header.addrOk;
+function updateSaveAddr() {
+  const el = document.getElementById('saveAddr');
+  if (!el) return;
+  syncForm();
+  const c = addrTarget();
+  el.hidden = !c;
+  if (!c) return;
+  el.querySelector('input').checked = !!wantsAddrSaved();
+  el.querySelector('span').textContent = 'Save this address to ' + c.name + '’s details';
+}
 function setAddrOk(ok) {
   editing.header.addrOk = ok;
   const tick = document.getElementById('addrTick');
   if (tick) tick.hidden = !ok;
+  updateSaveAddr();
 }
 function useCustomerAddress() {
   const c = customers.find(x => String(x.id) === editing.header.customerId);
