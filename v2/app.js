@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.24.0';
+const VERSION = '2.25.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -915,10 +915,10 @@ function orderDetail(o) {
                   <div class="line-name">${esc(catName(l.cat_id))} <span class="subtle">× ${esc(l.qty)}</span></div>
                   <div class="line-money"><div class="tot">${money(l.total)}</div>${Number(l.qty) > 1 ? `<div class="ea">${money(l.price)} ea</div>` : ''}</div>
                 </div>
-                ${attrs.some(a => !a.colours) ? `<div class="line-attrs">${attrs.filter(a => !a.colours)
-                  .map(a => `<span class="attr">${esc(a.name)} <b>${esc(a.value)}</b></span>`).join('')}</div>` : ''}
-                ${attrs.filter(a => a.colours).map(a => `<div class="line-colours" aria-label="${esc(a.name)}">${a.colours.map((n, i) =>
-                  `<div><span style="--sw:${esc(colourCode(n))}"></span><small>${i + 1} ${esc(n)}</small></div>`).join('')}</div>`).join('')}
+                ${attrs.length ? `<div class="line-attrs">${attrs.filter(a => !a.colours)
+                  .map(a => `<span class="attr">${esc(a.name)} <b>${esc(a.value)}</b></span>`).join('')}${attrs.filter(a => a.colours)
+                  .map(a => `<span class="line-colours" role="img" aria-label="${esc(a.name + ': ' + a.colours.join(', '))}">${a.colours.map((n, i) =>
+                    `<span style="--sw:${esc(colourCode(n))}" title="${i + 1} ${esc(n)}"></span>`).join('')}</span>`).join('')}</div>` : ''}
                 ${l.notes ? `<div class="line-note"><i class="ti ti-alert-circle"></i>${esc(l.notes)}</div>` : ''}
                 <div class="line-actions">
                   ${badge ? `<button class="btn" onclick="editBadge(${args})"><i class="ti ti-pencil"></i> Edit design</button>
