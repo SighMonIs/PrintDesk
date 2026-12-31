@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.19.0';
+const VERSION = '2.19.1';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -854,7 +854,6 @@ function orderDetail(o) {
 
     ${pipeline(o)}
 
-    ${o.notes ? `<div class="note"><i class="ti ti-message-2"></i><div>${esc(o.notes)}</div></div>` : ''}
 
     <div class="grid2">
       <div class="card">
