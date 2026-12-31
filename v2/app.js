@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.30.0';
+const VERSION = '2.31.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -936,7 +936,7 @@ function orderDetail(o) {
           const args = `'${esc(o.id)}','${esc(l.id)}'`;
           return `<div class="line">
             <div class="line-top">
-              ${badge ? `<div class="line-prev" data-order="${esc(o.id)}" data-line="${esc(l.id)}"><i class="ti ti-loader-2 spin"></i></div>` : ''}
+              ${badge ? `<div class="line-prev" data-order="${esc(o.id)}" data-line="${esc(l.id)}" tabindex="0" title="View in 3D"><i class="ti ti-loader-2 spin"></i></div>` : ''}
               <div class="line-main">
                 <div class="line-head">
                   <div class="line-name">${esc(catName(l.cat_id))} <span class="subtle">× ${esc(l.qty)}</span></div>
@@ -1108,7 +1108,7 @@ function formLine(l, i) {
   const names = expandMultiItems([l]).length;
   return `<div class="form-line${(n - 1) % 2 ? ' alt' : ''}">
     <div class="oline">
-      ${hasBadgeTemplate(l.catId) ? `<div class="line-prev" data-form="${i}"><i class="ti ti-loader-2 spin"></i></div>` : ''}
+      ${hasBadgeTemplate(l.catId) ? `<div class="line-prev" data-form="${i}" tabindex="0" title="View in 3D"><i class="ti ti-loader-2 spin"></i></div>` : ''}
       <div class="orows">
         <div class="orow ohead">
           <div class="of of-product" title="Product"><i class="ti ti-box" aria-hidden="true"></i>
@@ -1704,12 +1704,18 @@ function optsMap(line) {
 }
 const badgeName = o => String((o && o['Text']) || 'NAME').replace(/\s+/g, ' ').toUpperCase();
 
-// geometry.js builds from its own globals `inputs` and `layerConfig`.
-function buildBadge(tmpl, orderOpts, name, projTmpl) {
+// geometry.js builds from its own globals `inputs` and `layerConfig`, so
+// there must be no await between this and reading the geometry back.
+function useModel(tmpl, orderOpts) {
   const m = modelFromRows(tmpl.layerRows, tmpl.inputRows);
   const warnings = applyOrderBindings(m, orderOpts,
-    n => (colours.find(c => c.name.toLowerCase() === String(n).toLowerCase()) || {}).code || null);
+    n => colours.find(c => c.name.toLowerCase() === String(n).toLowerCase())?.code || null);
   inputs = m.inputs; layerConfig = m.layerConfig;
+  return warnings;
+}
+
+function buildBadge(tmpl, orderOpts, name, projTmpl) {
+  const warnings = useModel(tmpl, orderOpts);
   const objects = buildExportObjects();
   if (!objects.length) throw new Error('Template "' + tmpl.model.name + '" produced no geometry');
   return { zip: _badgeBuildZip(_badgeBuild3MF(objects, name, projTmpl)), warnings };
@@ -1765,10 +1771,7 @@ const previews = new Map();   // category + options -> Promise<svg>
 
 async function drawPreview(catId, orderOpts) {
   const tmpl = await loadBadgeTemplate(badgeModelOrThrow(catId));
-  // geometry.js works from globals — no awaits between setting and reading them.
-  const m = modelFromRows(tmpl.layerRows, tmpl.inputRows);
-  applyOrderBindings(m, orderOpts, n => colours.find(c => c.name.toLowerCase() === String(n).toLowerCase())?.code || null);
-  inputs = m.inputs; layerConfig = m.layerConfig;
+  useModel(tmpl, orderOpts);
   invalidateModelWidth();
   const parts = bedFootprint();
   const pts = parts.flatMap(p => p.rings.flatMap(r => r.outer));
@@ -1829,6 +1832,96 @@ function previewSoon() {
   previewTimer = setTimeout(() => { if (editing) { syncForm(); fillFormPreviews(); } }, 400);
 }
 document.addEventListener('input', e => { if (e.target.closest('.form-line')) previewSoon(); });
+
+/* ── 3D viewer ─────────────────────────────────────────────────────── */
+// Click a preview to turn the badge around. The meshes are the same ones the
+// 3MF is written from. three.min.js has no OrbitControls, hence the handlers.
+async function openViewer(catId, options) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'viewer';
+  dlg.setAttribute('aria-label', '3D view');
+  dlg.innerHTML = `<canvas></canvas><i class="ti ti-loader-2 spin"></i>
+    <button class="btn viewer-close"><i class="ti ti-x"></i> Close</button>
+    <span class="viewer-hint">Drag to rotate &middot; scroll or pinch to zoom &middot; double-click to reset</span>`;
+  document.body.appendChild(dlg);
+  let cleanup = () => {};
+  dlg.addEventListener('close', () => { cleanup(); dlg.remove(); });
+  dlg.querySelector('button').onclick = () => dlg.close();
+  dlg.showModal();
+
+  try {
+    const tmpl = await loadBadgeTemplate(badgeModelOrThrow(catId));
+    if (!dlg.open) return;
+    useModel(tmpl, optsMap({ options }));
+    const badge = new THREE.Group(), meshes = new THREE.Group();
+    buildExportObjects().forEach(o => meshes.add(new THREE.Mesh(o.geo,
+      new THREE.MeshPhongMaterial({ color: o.colour, flatShading: true, shininess: 12 }))));
+    if (!meshes.children.length) throw new Error('No geometry');
+    const box = new THREE.Box3().setFromObject(meshes), size = box.getSize(new THREE.Vector3());
+    meshes.position.sub(box.getCenter(new THREE.Vector3()));
+    badge.add(meshes);
+
+    const canvas = dlg.querySelector('canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10000);
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(-1, 1, 2);
+    scene.add(badge, sun, new THREE.AmbientLight(0xffffff, 1.6));
+
+    let zoom = 1;
+    const draw = () => {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      const fit = Math.max(size.x / camera.aspect, size.y) / 2 / Math.tan(camera.fov * Math.PI / 360);
+      camera.position.z = (fit * 1.2 + size.z) / zoom;
+      renderer.render(scene, camera);
+    };
+    const reset = () => { badge.rotation.set(-0.5, 0, 0); zoom = 1; draw(); };
+    const zoomBy = f => { zoom = Math.min(8, Math.max(0.4, zoom * f)); draw(); };
+
+    const points = new Map();
+    const spread = () => { const [a, b] = [...points.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+    canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); points.set(e.pointerId, e); };
+    canvas.onpointerup = canvas.onpointercancel = e => points.delete(e.pointerId);
+    canvas.onpointermove = e => {
+      const last = points.get(e.pointerId);
+      if (!last) return;
+      const before = points.size === 2 ? spread() : 0;
+      points.set(e.pointerId, e);
+      if (before) return zoomBy(spread() / before);
+      badge.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), (e.clientX - last.clientX) * 0.01);
+      badge.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0), (e.clientY - last.clientY) * 0.01);
+      draw();
+    };
+    canvas.onwheel = e => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0015)); };
+    canvas.ondblclick = reset;
+    window.addEventListener('resize', draw);
+    cleanup = () => {
+      window.removeEventListener('resize', draw);
+      meshes.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); });
+      renderer.dispose();
+      renderer.forceContextLoss();
+    };
+    dlg.querySelector('.ti-loader-2').remove();
+    reset();
+  } catch (e) {
+    dlg.close();
+    toast('3D view failed: ' + errMsg(e), 'err');
+  }
+}
+
+// A painted preview's key is "category|options", which is all the viewer needs.
+function openPreview(el) {
+  const key = el.dataset.key || '', i = key.indexOf('|');
+  if (i >= 0 && el.querySelector('svg')) openViewer(key.slice(0, i), key.slice(i + 1));
+}
+document.addEventListener('click', e => { const el = e.target.closest('.line-prev'); if (el) openPreview(el); });
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.line-prev')) { e.preventDefault(); openPreview(e.target); }
+});
 
 /* ── Batch ─────────────────────────────────────────────────────────── */
 // Duplicate names in one order get " 2", " 3"… so files don't overwrite.
