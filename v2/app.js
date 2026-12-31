@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.18.0';
+const VERSION = '2.18.1';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -897,13 +897,13 @@ function orderDetail(o) {
                 ${attrs.filter(a => a.colours).map(a => `<div class="line-colours" aria-label="${esc(a.name)}">${a.colours.map((n, i) =>
                   `<div><span style="--sw:${esc(colourCode(n))}"></span><small>${i + 1} ${esc(n)}</small></div>`).join('')}</div>`).join('')}
                 ${l.notes ? `<div class="line-note"><i class="ti ti-alert-circle"></i>${esc(l.notes)}</div>` : ''}
+                <div class="line-actions">
+                  ${badge ? `<button class="btn" onclick="editBadge(${args})"><i class="ti ti-pencil"></i> Edit design</button>
+                  <button class="btn" onclick="generateBadge(${args})"><i class="ti ti-download"></i> Download 3MF</button>` : ''}
+                  <button class="btn ${l.printed ? 'success' : ''}" aria-pressed="${!!l.printed}" onclick="toggleLinePrinted(${args},${!l.printed})">
+                    <i class="ti ti-check"></i> ${l.printed ? 'Made' : 'Mark made'}</button>
+                </div>
               </div>
-            </div>
-            <div class="line-actions">
-              ${badge ? `<button class="btn" onclick="editBadge(${args})"><i class="ti ti-pencil"></i> Edit design</button>
-              <button class="btn" onclick="generateBadge(${args})"><i class="ti ti-download"></i> Download 3MF</button>` : ''}
-              <button class="btn ${l.printed ? 'success' : ''}" aria-pressed="${!!l.printed}" onclick="toggleLinePrinted(${args},${!l.printed})">
-                <i class="ti ti-check"></i> ${l.printed ? 'Made' : 'Mark made'}</button>
             </div>
           </div>`;
         }).join('')}</div>
