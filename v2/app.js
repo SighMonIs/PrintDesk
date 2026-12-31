@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.19.1';
+const VERSION = '2.20.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -1050,10 +1050,11 @@ function optionFieldHtml(i, d, extra = '') {
   }
 
   if (d.display === 'text') {
-    return field('ti-typography', d.name, `<input type="text" id="opt-${i}-${d.id}" value="${esc(v)}" aria-label="${esc(d.name)}"
+    // Enter starts a new line on the badge itself.
+    return field('ti-typography', d.name, `<textarea id="opt-${i}-${d.id}" rows="${v.split('\n').length}" aria-label="${esc(d.name)}"
         ${d.force_caps ? 'style="text-transform:uppercase"' : ''}
-        placeholder="${esc(d.name)}…${d.multi_item ? ' (commas make one item each)' : ''}"
-        ${d.multi_item ? 'oninput="syncForm();updateFormTotal()"' : ''}>`, '', extra);
+        placeholder="${esc(d.name)}… ${d.multi_item ? '(commas make one item each)' : '(Enter for a new line)'}"
+        oninput="this.rows=this.value.split('\\n').length${d.multi_item ? ';syncForm();updateFormTotal()' : ''}">${esc(v)}</textarea>`, 'of-text', extra);
   }
 
   const items = String(d.options || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -1636,7 +1637,7 @@ function optsMap(line) {
   });
   return out;
 }
-const badgeName = o => String((o && o['Text']) || 'NAME').toUpperCase();
+const badgeName = o => String((o && o['Text']) || 'NAME').replace(/\s+/g, ' ').toUpperCase();
 
 // geometry.js builds from its own globals `inputs` and `layerConfig`.
 function buildBadge(tmpl, orderOpts, name, projTmpl) {

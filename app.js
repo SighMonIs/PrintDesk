@@ -1074,7 +1074,7 @@ function _bmBuildBadge(tmpl, orderOpts, name, projectSettingsTemplate) {
 }
 
 // Order items arrive as { catId, opts } where opts is the parsed options map.
-const _itemName = it => ((it.opts && it.opts['Text']) || 'NAME').toUpperCase();
+const _itemName = it => ((it.opts && it.opts['Text']) || 'NAME').replace(/\s+/g, ' ').toUpperCase();
 
 // opentype.js and script-load failures don't always reject with a real Error
 // (sometimes a bare string or Event) — normalise so error UI never shows "undefined".

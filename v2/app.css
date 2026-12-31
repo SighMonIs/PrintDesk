@@ -816,6 +816,9 @@ td.subtle{font-size:11px;}
 .of>select option{background:var(--surface2);}
 .of .stepper{flex:1;min-width:0;height:100%;border:0;background:transparent;}
 .compact .of .stepper input{height:30px;}
+.of-text{height:auto;min-height:34px;}
+.of>textarea{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:13px;line-height:18px;color:var(--text);outline:none;resize:none;padding:7px 8px 7px 0;field-sizing:content;}
+.line-attrs .attr b{white-space:pre-line;}
 .of-colours{height:auto;min-height:34px;}
 .of-colours .opt-colours{padding:2px 2px 2px 0;}
 .compact .of-colours .cpick-btn{border:0;background:transparent;}
@@ -824,7 +827,7 @@ td.subtle{font-size:11px;}
 /* 16px keeps iOS from zooming in on focus */
 @media (max-width:760px){
   .compact .form-row input,.compact .form-row select,.compact .stepper input{height:34px;font-size:16px;}
-  .of>input,.of>select{font-size:16px;}
+  .of>input,.of>select,.of>textarea{font-size:16px;}
   .oline .line-prev{width:100%;}
 }
 
