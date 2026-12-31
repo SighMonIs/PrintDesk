@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.18.1';
+const VERSION = '2.18.2';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -691,10 +691,10 @@ function pick(id) {
 }
 function closeDetail() { if (editing) { editing = null; } else { showDetail = false; } render(); }
 /* ── List filter ───────────────────────────────────────────────────── */
-// Stages widen the list (any of them); Unpaid and Ageing narrow it. The choice
+// Stages widen the list (any of them); Paid/Unpaid and Ageing narrow it. The choice
 // is remembered. ponytail: one comma-separated string in localStorage.
 const stageKeys = () => [...FLOW.map(f => f.k), ...Object.keys(OFF_FLOW)];
-const FLAGS = [['unpaid', 'Unpaid'], ['stale', 'Ageing']];
+const FLAGS = [['paid', 'Paid'], ['unpaid', 'Unpaid'], ['stale', 'Ageing']];
 function parsePicks(saved) {
   if (saved === 'all') return new Set(stageKeys());   // value from the old single select
   const known = new Set([...stageKeys(), ...FLAGS.map(f => f[0])]);
@@ -705,7 +705,8 @@ function togglePick(k, on) { const next = new Set(picks); next[on ? 'add' : 'del
 function matchesPicks(o) {
   const stages = stageKeys().filter(k => picks.has(k));
   if (stages.length ? !stages.includes(o.status) : !isOpen(o)) return false;
-  if (picks.has('unpaid') && o.paid) return false;
+  // Both or neither ticked means payment doesn't matter.
+  if (picks.has('paid') !== picks.has('unpaid') && !!o.paid !== picks.has('paid')) return false;
   return !picks.has('stale') || isStale(o);
 }
 function filterLabel() {
@@ -719,9 +720,9 @@ function filterMenu() {
   return `<details class="filter-dd" ${filterOpen ? 'open' : ''} ontoggle="filterOpen=this.open">
       <summary class="filter-select" aria-label="Filter orders"><span>${esc(filterLabel())}</span><i class="ti ti-chevron-down"></i></summary>
       <div class="filter-menu">
-        <div class="filter-title">Stage <span>none ticked = open</span></div>
         ${stageKeys().map(k => row(k, meta(k).label, orders.filter(o => o.status === k).length)).join('')}
-        <div class="filter-title">Only show</div>
+        <hr>
+        ${row('paid', 'Paid', orders.filter(o => o.paid && isOpen(o)).length)}
         ${row('unpaid', 'Unpaid', orders.filter(o => !o.paid && isOpen(o)).length)}
         ${row('stale', 'Ageing', orders.filter(isStale).length)}
         <div class="filter-btns">
