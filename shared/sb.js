@@ -93,6 +93,7 @@ async function restoreSession(){
 function doLogout(){
   localStorage.removeItem('badgemaker_token');
   localStorage.removeItem('badgemaker_refresh');
+  ['pd_access_token','pd_refresh_token','pd_token'].forEach(k=>localStorage.removeItem(k));
   sbToken=null; sbRefreshToken=null; currentUser=null;
   document.getElementById('appScreen').style.display='none';
   document.getElementById('loginScreen').style.display='flex';
