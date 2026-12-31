@@ -268,7 +268,7 @@ code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1
 }
 .empty i{font-size:40px;opacity:.25;}
 
-.detail{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:940px;width:100%;}
+.detail{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:820px;width:100%;}
 .detail-hdr{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;}
 .detail-hdr-main{min-width:0;flex:1;}
 .detail-title{font-size:19px;font-weight:700;letter-spacing:-0.2px;}
