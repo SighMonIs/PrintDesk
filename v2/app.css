@@ -795,13 +795,37 @@ td.subtle{font-size:11px;}
 .compact .stepper{flex:1;min-width:0;}
 .compact .step-btn{width:30px;}
 .compact .cpick-btn{min-height:30px;height:30px;}
-.compact .form-line{padding:8px 12px;}
-.compact .form-line-hdr{margin-bottom:6px;}
-.compact .form-line .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));column-gap:18px;align-items:center;}
-.compact .totals{gap:4px;padding:8px 12px;}
+.compact .form-line{padding:10px;}
+.compact .totals{flex-direction:row;justify-content:flex-end;align-items:baseline;gap:18px;padding:8px 12px;}
+.compact .totals-row{gap:8px;}
+.compact .totals-row.grand{border:0;padding:0;}
+
+/* order form item: preview beside rows of icon-labelled fields */
+.oline{display:flex;flex-wrap:wrap;gap:10px;}
+.oline .line-prev{width:190px;}
+.orows{flex:1;min-width:260px;display:flex;flex-direction:column;justify-content:center;gap:8px;}
+.orow{display:flex;gap:8px;min-width:0;}
+.orow .btn.icon{width:34px;height:34px;flex-shrink:0;}
+.ohead{flex-wrap:wrap;}
+.ohead .of{flex:1 1 120px;}
+.ohead .of-product{flex:2 1 170px;}
+.of{flex:1;min-width:0;display:flex;align-items:center;height:34px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);}
+.of:focus-within{border-color:var(--accent2);}
+.of>i{width:34px;flex-shrink:0;text-align:center;font-size:16px;color:var(--muted);}
+.of>input,.of>select{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:13px;color:var(--text);outline:none;padding:0 8px 0 0;}
+.of>select option{background:var(--surface2);}
+.of .stepper{flex:1;min-width:0;height:100%;border:0;background:transparent;}
+.compact .of .stepper input{height:30px;}
+.of-colours{height:auto;min-height:34px;}
+.of-colours .opt-colours{padding:2px 2px 2px 0;}
+.compact .of-colours .cpick-btn{border:0;background:transparent;}
+.of-notes{background:color-mix(in srgb,#e0a030 16%,transparent);border-color:transparent;}
+.of-notes>i,.of-notes>input,.of-notes>input::placeholder{color:#f0c060;}
 /* 16px keeps iOS from zooming in on focus */
 @media (max-width:760px){
   .compact .form-row input,.compact .form-row select,.compact .stepper input{height:34px;font-size:16px;}
+  .of>input,.of>select{font-size:16px;}
+  .oline .line-prev{width:100%;}
 }
 
 /* order form colours: four swatches on one line, the name is in the tooltip */

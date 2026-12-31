@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.18.4';
+const VERSION = '2.19.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -412,6 +412,12 @@ function removeLine(i) {
   syncForm();
   if (editing.lines.length === 1) { toast('An order needs at least one item', 'err'); return; }
   editing.lines.splice(i, 1); render();
+}
+function dupLine(i) {
+  syncForm();
+  // no oid: the copy is a new row, so saved progress stays with the original
+  editing.lines.splice(i + 1, 0, { ...editing.lines[i], oid: null, added: true });
+  render();
 }
 // Picking a different product changes which option fields exist, so the row
 // is re-rendered and its price reset to that product's default.
@@ -1016,6 +1022,7 @@ function chooseColour(id, name) {
   document.querySelectorAll('#w-' + id + ' .cpick-opt').forEach(b => b.classList.remove('on'));
   closeColourMenu();
   syncForm();
+  previewSoon();
 }
 
 document.addEventListener('click', e => {
@@ -1024,38 +1031,66 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeColourMenu(); });
 
 /* ── The form ──────────────────────────────────────────────────────── */
-function optionFieldHtml(i, d) {
+// Fields carry an icon where a heading used to be; the name is its tooltip and
+// the control's aria-label. `extra` goes beside the box (copy/remove).
+const field = (icon, name, inner, cls = '', extra = '') =>
+  `<div class="orow"><div class="of ${cls}" title="${esc(name)}"><i class="ti ${icon}" aria-hidden="true"></i>${inner}</div>${extra}</div>`;
+
+function optionFieldHtml(i, d, extra = '') {
   const saved = {};
   String(editing.lines[i].options || '').split('||').forEach(p => {
     const x = p.indexOf(':'); if (x >= 0) saved[p.slice(0, x).trim()] = p.slice(x + 1).trim();
   });
   const v = saved[d.name] || '';
-  const label = `<label for="opt-${i}-${d.id}">${esc(d.name)}</label>`;
 
   if (isColourOpt(d)) {
     const n = Number(d.num_colours) || 4;
     const picked = v ? v.split('|') : String(d.default_colours || '').split('|').filter(Boolean);
-    return `<div class="form-row"><label>${esc(d.name)}</label>
-      <div class="opt-colours">${Array.from({ length: n }, (_, k) =>
-        colourPicker('optc-' + i + '-' + d.id + '-' + k, picked[k] || '')).join('')}</div></div>`;
+    return field('ti-palette', d.name, `<div class="opt-colours">${Array.from({ length: n }, (_, k) =>
+      colourPicker('optc-' + i + '-' + d.id + '-' + k, picked[k] || '')).join('')}</div>`, 'of-colours', extra);
   }
 
   if (d.display === 'text') {
-    return `<div class="form-row">${label}
-      <input type="text" id="opt-${i}-${d.id}" value="${esc(v)}" ${d.force_caps ? 'style="text-transform:uppercase"' : ''}
+    return field('ti-typography', d.name, `<input type="text" id="opt-${i}-${d.id}" value="${esc(v)}" aria-label="${esc(d.name)}"
+        ${d.force_caps ? 'style="text-transform:uppercase"' : ''}
         placeholder="${esc(d.name)}…${d.multi_item ? ' (commas make one item each)' : ''}"
-        ${d.multi_item ? 'oninput="syncForm();updateFormTotal()"' : ''}></div>`;
+        ${d.multi_item ? 'oninput="syncForm();updateFormTotal()"' : ''}>`, '', extra);
   }
 
   const items = String(d.options || '').split(',').map(s => s.trim()).filter(Boolean);
   const custom = v && !items.includes(v);
-  return `<div class="form-row">${label}
-    <select id="opt-${i}-${d.id}" onchange="syncForm();render()">
-      <option value="">— select —</option>
+  return field('ti-adjustments', d.name, `<select id="opt-${i}-${d.id}" aria-label="${esc(d.name)}" onchange="syncForm();render()">
+      <option value="">— ${esc(d.name)} —</option>
       ${items.map(it => `<option${v === it ? ' selected' : ''}>${esc(it)}</option>`).join('')}
       <option value="Custom"${custom ? ' selected' : ''}>Custom…</option>
-    </select>
-    ${custom ? `<input type="text" id="optx-${i}-${d.id}" value="${esc(v)}" placeholder="Describe the custom option…" class="mt6">` : ''}
+    </select>`, '', extra)
+    + (custom ? field('ti-pencil', d.name, `<input type="text" id="optx-${i}-${d.id}" value="${esc(v)}" aria-label="Custom ${esc(d.name)}" placeholder="Describe the custom option…">`) : '');
+}
+
+function formLine(l, i) {
+  const defs = opts.filter(d => String(d.cat_id) === String(l.catId));
+  const n = savedOrder(editing.lines).indexOf(l) + 1;
+  const buttons = `<button type="button" class="btn icon" onclick="dupLine(${i})" title="Duplicate item" aria-label="Duplicate item ${n}"><i class="ti ti-copy"></i></button>
+    <button type="button" class="btn icon" onclick="removeLine(${i})" title="Remove item" aria-label="Remove item ${n}"><i class="ti ti-trash"></i></button>`;
+  // beside the first text field, or the product when there isn't one
+  const host = defs.find(d => d.display === 'text' && !isColourOpt(d));
+  return `<div class="form-line${(n - 1) % 2 ? ' alt' : ''}">
+    <div class="oline">
+      ${hasBadgeTemplate(l.catId) ? `<div class="line-prev" data-form="${i}"><i class="ti ti-loader-2 spin"></i></div>` : ''}
+      <div class="orows">
+        <div class="orow ohead">
+          <div class="of of-product" title="Product"><i class="ti ti-box" aria-hidden="true"></i>
+            <select id="l-cat-${i}" aria-label="Product" onchange="lineProductChanged(${i},this.value)">
+              ${cats.map(c => `<option value="${esc(c.id)}"${String(l.catId) === String(c.id) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
+            </select></div>
+          <div class="of" title="Quantity"><i class="ti ti-hash" aria-label="Quantity"></i>${stepper('l-qty-' + i, l.qty, { min: 1, step: 1, nudge: 1, mode: 'numeric' })}</div>
+          <div class="of" title="Unit price"><i class="ti ti-currency-dollar" aria-label="Unit price"></i>${stepper('l-price-' + i, l.price, { min: 0, step: 0.01, nudge: 0.5, mode: 'decimal' })}</div>
+          ${host ? '' : buttons}
+        </div>
+        ${defs.map(d => optionFieldHtml(i, d, d === host ? buttons : '')).join('')}
+        ${field('ti-note', 'Notes', `<input type="text" id="l-notes-${i}" value="${esc(l.notes)}" aria-label="Notes" placeholder="Notes">`, 'of-notes')}
+      </div>
+    </div>
   </div>`;
 }
 
@@ -1137,30 +1172,7 @@ function orderForm() {
         <div class="right"><button class="btn sm" onclick="addLine()"><i class="ti ti-plus"></i> Add item</button></div>
       </div>
       <div class="card-body flush">
-        ${editing.lines.map((l, i) => {
-          const defs = opts.filter(d => String(d.cat_id) === String(l.catId));
-          return `<div class="form-line${savedOrder(editing.lines).indexOf(l) % 2 ? ' alt' : ''}">
-            <div class="form-line-hdr">
-              <span class="form-line-n">Item ${savedOrder(editing.lines).indexOf(l) + 1}</span>
-              <button class="btn sm ghost" onclick="removeLine(${i})" aria-label="Remove item ${savedOrder(editing.lines).indexOf(l) + 1}"><i class="ti ti-trash"></i></button>
-            </div>
-            <div class="form-grid">
-              <div class="form-row"><label for="l-cat-${i}">Product</label>
-                <select id="l-cat-${i}" onchange="lineProductChanged(${i},this.value)">
-                  ${cats.map(c => `<option value="${esc(c.id)}"${String(l.catId) === String(c.id) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
-                </select></div>
-              <div class="form-row form-row-pair">
-                <div><label for="l-qty-${i}">Qty</label>
-                  ${stepper('l-qty-' + i, l.qty, { min: 1, step: 1, nudge: 1, mode: 'numeric' })}</div>
-                <div><label for="l-price-${i}">Unit price</label>
-                  ${stepper('l-price-' + i, l.price, { min: 0, step: 0.01, nudge: 0.5, mode: 'decimal' })}</div>
-              </div>
-              ${defs.map(d => optionFieldHtml(i, d)).join('')}
-              <div class="form-row"><label for="l-notes-${i}">Notes</label>
-                <input type="text" id="l-notes-${i}" value="${esc(l.notes)}" placeholder="Anything to remember for this item"></div>
-            </div>
-          </div>`;
-        }).join('')}
+        ${editing.lines.map(formLine).join('')}
       </div>
       <div class="totals">
         <div class="totals-row"><span>${esc(delivery(h.delivery).name || 'Delivery')}</span><span>${money(delivery(h.delivery).price || 0)}</span></div>
@@ -1704,17 +1716,40 @@ async function drawPreview(catId, orderOpts) {
     + '</svg>';
 }
 
+async function paintPreview(el, catId, options) {
+  const key = catId + '|' + options;
+  el.dataset.key = key;
+  if (!previews.has(key)) previews.set(key, drawPreview(catId, optsMap({ options })));
+  let html;
+  try { html = await previews.get(key); }
+  catch (e) { previews.delete(key); html = '<i class="ti ti-photo-off" title="Preview unavailable"></i>'; console.warn('Preview failed', e); }
+  if (el.dataset.key === key) el.innerHTML = html;   // a later keystroke wins
+}
+
 function fillPreviews() {
-  document.querySelectorAll('.line-prev[data-line]').forEach(async el => {
+  document.querySelectorAll('.line-prev[data-line]').forEach(el => {
     const o = orders.find(x => x.id === el.dataset.order);
     const l = o && o.lines.find(x => String(x.id) === el.dataset.line);
-    if (!l) return;
-    const key = l.cat_id + '|' + l.options;
-    if (!previews.has(key)) previews.set(key, drawPreview(l.cat_id, optsMap(l)));
-    try { el.innerHTML = await previews.get(key); }
-    catch (e) { previews.delete(key); el.innerHTML = '<i class="ti ti-photo-off" title="Preview unavailable"></i>'; console.warn('Preview failed', e); }
+    if (l) paintPreview(el, l.cat_id, l.options);
+  });
+  fillFormPreviews();
+}
+
+// The order form's items aren't saved yet, so they draw from the form state.
+// A comma list shows its first name.
+function fillFormPreviews() {
+  if (!editing) return;
+  document.querySelectorAll('.line-prev[data-form]').forEach(el => {
+    const l = editing.lines[el.dataset.form];
+    if (l) paintPreview(el, l.catId, expandMultiItems([l])[0].options);
   });
 }
+let previewTimer;
+function previewSoon() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => { if (editing) { syncForm(); fillFormPreviews(); } }, 400);
+}
+document.addEventListener('input', e => { if (e.target.closest('.form-line')) previewSoon(); });
 
 /* ── Batch ─────────────────────────────────────────────────────────── */
 // Duplicate names in one order get " 2", " 3"… so files don't overwrite.
