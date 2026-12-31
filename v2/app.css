@@ -846,3 +846,23 @@ td.subtle{font-size:11px;}
 .compact .opt-colours .cpick-name,.compact .opt-colours .cpick-btn > i{display:none;}
 .compact .opt-colours .cpick:nth-child(4n+3) .cpick-menu,.compact .opt-colours .cpick:nth-child(4n) .cpick-menu{left:auto;}
 .compact .form-line.alt{background:color-mix(in srgb,black 25%,var(--surface));}
+
+/* Tighter order view on wider screens; phones keep their own spacing above. */
+@media (min-width:761px){
+  .detail{padding:12px;gap:8px;max-width:760px;}
+  .detail .grid3{gap:8px;}
+  .detail .card-hdr{padding:6px 10px;}
+  .detail .card-body{padding:9px 10px;}
+  .detail .card-body.flush{padding:0;}
+  .detail .kv{gap:4px;}
+  .detail .line{padding:9px 10px;gap:8px;}
+  .detail .line-top{gap:10px;}
+  .detail .line-prev{width:170px;min-height:112px;padding:5px;}
+  .detail .line-prev svg{inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);}
+  .detail .line-colours{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:4px;margin-top:6px;}
+  .detail .line-colours span{height:18px;}
+  .detail .line-note{margin-top:6px;padding:5px 8px;}
+  .detail .line-actions{padding-top:6px;}
+  .detail .line-actions .btn{height:32px;}
+  .detail .totals{gap:3px;padding:8px 10px;}
+}
