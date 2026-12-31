@@ -286,6 +286,8 @@ code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 @media (max-width:1180px){.grid2{grid-template-columns:1fr;}}
 
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;}
+.grid3 .kv-row .k{width:64px;}
 .kv{display:flex;flex-direction:column;gap:9px;}
 .kv-row{display:flex;gap:10px;align-items:baseline;font-size:12px;}
 .kv-row .k{color:var(--muted);width:96px;flex-shrink:0;}

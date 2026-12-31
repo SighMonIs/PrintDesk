@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.21.3';
+const VERSION = '2.22.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -865,17 +865,21 @@ function orderDetail(o) {
     ${pipeline(o)}
 
 
-    <div class="grid2">
+    <div class="grid3">
+      <div class="card">
+        <div class="card-hdr"><i class="ti ti-receipt"></i><h3>Order</h3></div>
+        <div class="card-body kv">
+          <div class="kv-row"><div class="k">Number</div><div class="v">${esc(o.no)} <span class="detail-id">${esc(o.id)}</span></div></div>
+          <div class="kv-row"><div class="k">Ordered</div><div class="v">${esc(fmtDate(o.date))}${age != null ? ` <span class="subtle">· ${age}d ago</span>` : ''}</div></div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-hdr"><i class="ti ti-user"></i><h3>Customer</h3></div>
         <div class="card-body kv">
-          <div class="kv-row"><div class="k">Order</div><div class="v">${esc(o.no)} <span class="detail-id">${esc(o.id)}</span></div></div>
-          <div class="kv-row"><div class="k">Ordered</div><div class="v">${esc(fmtDate(o.date))}${age != null ? ` <span class="subtle">· ${age}d ago</span>` : ''}</div></div>
           <div class="kv-row"><div class="k">Name</div><div class="v">${c.id
             ? `<a href="#" class="record-link" onclick="event.preventDefault();openRecord('customer','${esc(c.id)}',1)">${esc(o.customer)}<i class="ti ti-arrow-up-right"></i></a>`
-            : esc(o.customer || '—')}</div></div>
-          ${c.email ? `<div class="kv-row"><div class="k">Email</div><div class="v"><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></div></div>` : ''}
-          ${c.phone ? `<div class="kv-row"><div class="k">Phone</div><div class="v"><a href="tel:${esc(String(c.phone).replace(/\s/g, ''))}">${esc(c.phone)}</a></div></div>` : ''}
+            : esc(o.customer || '—')}${c.email ? ` <a href="mailto:${esc(c.email)}" title="${esc(c.email)}" aria-label="Email ${esc(c.email)}"><i class="ti ti-mail"></i></a>` : ''}${c.phone ? ` <a href="tel:${esc(String(c.phone).replace(/\s/g, ''))}" title="${esc(c.phone)}" aria-label="Call ${esc(c.phone)}"><i class="ti ti-phone"></i></a>` : ''}</div></div>
           <div class="kv-row"><div class="k">Ship to</div><div class="v">${o.address
             ? `<a href="https://maps.google.com/?q=${encodeURIComponent(o.address)}" target="_blank" rel="noopener">${esc(o.address)}</a>`
             : '<span class="subtle">—</span>'}</div></div>
@@ -887,10 +891,6 @@ function orderDetail(o) {
         <div class="card-body kv">
           <div class="kv-row"><div class="k">Method</div><div class="v"><i class="ti ${esc(ship.icon || 'ti-package')}"></i> ${esc(ship.name)}${ship.price ? ' · ' + money(ship.price) : ''}</div></div>
           <div class="kv-row"><div class="k">Payment</div><div class="v">${esc(o.payment && o.payment !== 'No' ? o.payment : 'Not set')}</div></div>
-          <div class="kv-row"><div class="k">Status</div><div class="v">${o.paid
-            ? `<span class="pill" style="--pc:var(--green)">paid</span>`
-            : `<span class="pill" style="--pc:var(--red)">unpaid</span>`}</div></div>
-          <div class="kv-row"><div class="k">Stage</div><div class="v">${pill(o.status)}</div></div>
         </div>
       </div>
     </div>
