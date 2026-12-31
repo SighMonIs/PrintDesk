@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.16.0';
+const VERSION = '2.17.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -842,31 +842,28 @@ function orderDetail(o) {
       <div class="card-body flush">
         <div class="lines">${o.lines.map(l => {
           const attrs = parseOpts(l);
+          const badge = hasBadgeTemplate(l.cat_id);
+          const args = `'${esc(o.id)}','${esc(l.id)}'`;
           return `<div class="line">
-            <div class="line-qty"><b>${esc(l.qty)}</b><small>qty</small></div>
-            <div class="line-main">
-              <div class="line-name">${esc(catName(l.cat_id))}</div>
-              ${attrs.length || hasBadgeTemplate(l.cat_id) ? `<div class="line-attrs">
-                ${attrs.map(a => a.colours
-                  ? `<span class="attr">${esc(a.name)} ${a.colours.map(n => `<span class="sw" style="--sw:${esc(colourCode(n))}" title="${esc(n)}"></span>`).join('')}</span>`
-                  : `<span class="attr">${esc(a.name)} <b>${esc(a.value)}</b></span>`).join('')}
-                ${hasBadgeTemplate(l.cat_id) ? `<span class="split">
-                  <button class="btn sm ghost badge-btn" onclick="generateBadge('${esc(o.id)}','${esc(l.id)}')" title="Download .3mf"><i class="ti ti-badge"></i> 3MF</button>
-                  <details class="split-more"><summary class="btn sm ghost badge-btn" title="More options"><i class="ti ti-chevron-down"></i></summary>
-                    <div class="split-menu">
-                      <button class="btn sm ghost" onclick="generateBadge('${esc(o.id)}','${esc(l.id)}')"><i class="ti ti-download"></i> Download 3MF</button>
-                      <button class="btn sm ghost" onclick="editBadge('${esc(o.id)}','${esc(l.id)}')"><i class="ti ti-pencil"></i> Edit in BadgeMak3r</button>
-                    </div></details></span>` : ''}
-              </div>` : ''}
-              ${l.notes ? `<div class="line-note"><i class="ti ti-note"></i>${esc(l.notes)}</div>` : ''}
+            <div class="line-top">
+              ${badge ? `<div class="line-prev" data-order="${esc(o.id)}" data-line="${esc(l.id)}"><i class="ti ti-loader-2 spin"></i></div>` : ''}
+              <div class="line-main">
+                <div class="line-head">
+                  <div class="line-name">${esc(catName(l.cat_id))} <span class="subtle">× ${esc(l.qty)}</span></div>
+                  <div class="line-money"><div class="tot">${money(l.total)}</div>${Number(l.qty) > 1 ? `<div class="ea">${money(l.price)} ea</div>` : ''}</div>
+                </div>
+                ${attrs.some(a => !a.colours) ? `<div class="line-attrs">${attrs.filter(a => !a.colours)
+                  .map(a => `<span class="attr">${esc(a.name)} <b>${esc(a.value)}</b></span>`).join('')}</div>` : ''}
+                ${attrs.filter(a => a.colours).map(a => `<div class="line-colours" aria-label="${esc(a.name)}">${a.colours.map((n, i) =>
+                  `<div><span style="--sw:${esc(colourCode(n))}"></span><small>${i + 1} ${esc(n)}</small></div>`).join('')}</div>`).join('')}
+                ${l.notes ? `<div class="line-note"><i class="ti ti-alert-circle"></i>${esc(l.notes)}</div>` : ''}
+              </div>
             </div>
-            <div class="line-money">
-              <div class="ea">${money(l.price)} ea</div>
-              <div class="tot">${money(l.total)}</div>
-              <label class="made-check" title="Mark this item made">
-                <input type="checkbox" ${l.printed ? 'checked' : ''}
-                  onchange="toggleLinePrinted('${esc(o.id)}','${esc(l.id)}',this.checked)"> made
-              </label>
+            <div class="line-actions">
+              ${badge ? `<button class="btn" onclick="editBadge(${args})"><i class="ti ti-pencil"></i> Edit design</button>
+              <button class="btn" onclick="generateBadge(${args})"><i class="ti ti-download"></i> Download 3MF</button>` : ''}
+              <button class="btn ${l.printed ? 'success' : ''}" aria-pressed="${!!l.printed}" onclick="toggleLinePrinted(${args},${!l.printed})">
+                <i class="ti ti-check"></i> ${l.printed ? 'Made' : 'Mark made'}</button>
             </div>
           </div>`;
         }).join('')}</div>
@@ -1646,6 +1643,41 @@ function editBadge(orderId, rowId) {
 }
 document.addEventListener('click', e => document.querySelectorAll('.split-more[open]')
   .forEach(d => { if (!d.contains(e.target) || e.target.closest('.split-menu')) d.open = false; }));
+
+/* ── Previews ──────────────────────────────────────────────────────── */
+// Top-down drawing of each badge line, built from the same model and order
+// values as the 3MF. Filled in after render(); cached so redraws are instant.
+const previews = new Map();   // category + options -> Promise<svg>
+
+async function drawPreview(catId, orderOpts) {
+  const tmpl = await loadBadgeTemplate(badgeModelOrThrow(catId));
+  // geometry.js works from globals — no awaits between setting and reading them.
+  const m = modelFromRows(tmpl.layerRows, tmpl.inputRows);
+  applyOrderBindings(m, orderOpts, n => colours.find(c => c.name.toLowerCase() === String(n).toLowerCase())?.code || null);
+  inputs = m.inputs; layerConfig = m.layerConfig;
+  invalidateModelWidth();
+  const parts = bedFootprint();
+  const pts = parts.flatMap(p => p.rings.flatMap(r => r.outer));
+  if (!pts.length) throw new Error('No geometry');
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const x0 = Math.min(...xs) - 2, y1 = Math.max(...ys) + 2;
+  const ring = r => 'M' + r.map(p => (p.x - x0).toFixed(2) + ' ' + (y1 - p.y).toFixed(2)).join('L') + 'Z';
+  return `<svg viewBox="0 0 ${(Math.max(...xs) + 2 - x0).toFixed(2)} ${(y1 - Math.min(...ys) + 2).toFixed(2)}" role="img" aria-label="Design preview">`
+    + parts.map(p => `<path fill="${esc(p.hex)}" fill-rule="evenodd" d="${p.rings.map(r => ring(r.outer) + r.holes.map(ring).join('')).join('')}"/>`).join('')
+    + '</svg>';
+}
+
+function fillPreviews() {
+  document.querySelectorAll('.line-prev[data-line]').forEach(async el => {
+    const o = orders.find(x => x.id === el.dataset.order);
+    const l = o && o.lines.find(x => String(x.id) === el.dataset.line);
+    if (!l) return;
+    const key = l.cat_id + '|' + l.options;
+    if (!previews.has(key)) previews.set(key, drawPreview(l.cat_id, optsMap(l)));
+    try { el.innerHTML = await previews.get(key); }
+    catch (e) { previews.delete(key); el.innerHTML = '<i class="ti ti-photo-off" title="Preview unavailable"></i>'; console.warn('Preview failed', e); }
+  });
+}
 
 /* ── Batch ─────────────────────────────────────────────────────────── */
 // Duplicate names in one order get " 2", " 3"… so files don't overwrite.
@@ -2906,6 +2938,7 @@ function render() {
 
   // Back arrow belongs to the phone detail view only.
   document.getElementById('backBtn').classList.toggle('hide', !(view === 'orders' && showDetail));
+  fillPreviews();
 }
 
 /* ── Boot (shared/sb.js calls showApp() after a successful sign-in) ── */

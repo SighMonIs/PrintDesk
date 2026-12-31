@@ -436,25 +436,6 @@ const BAMBU_BEDS = {
 // Placement while the bed modal is open — reset every time it opens.
 let bedView = null;
 
-// Same slabs the 3D preview and the 3MF export use, flattened to
-// world-space outlines for a top-down view.
-function bedFootprint() {
-  const parts = [];
-  for (const layer of layerConfig) {
-    if (isCutter(layer) || layer.visible === false) continue;
-    for (const slab of buildLayerSlabs(layer)) parts.push({ layer, slab });
-  }
-  parts.sort((a, b) => a.slab.zStart - b.slab.zStart); // paint bottom-up
-  return parts.map(({ layer, slab }) => {
-    const a = (layer.rotation || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-    const tf = p => ({ x: p.x * c - p.y * s + (layer.offsetX || 0), y: p.x * s + p.y * c + (layer.offsetY || 0) });
-    return {
-      hex: layer.hex || '#888888',
-      rings: slab.result.shapes.map(sh => ({ outer: sh.getPoints(24).map(tf), holes: (sh.holes || []).map(h => h.getPoints(24).map(tf)) })),
-    };
-  });
-}
-
 // Footprint re-centred on its own origin, so placement is just x/y/rot.
 function bedModel() {
   const parts = bedFootprint();

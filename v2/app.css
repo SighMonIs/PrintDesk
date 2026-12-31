@@ -284,13 +284,14 @@ code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1
 .record-link i{font-size:12px;color:var(--muted);}
 
 .lines{display:flex;flex-direction:column;}
-.line{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border-bottom:1px solid var(--border);}
+.line{display:flex;flex-direction:column;gap:12px;padding:14px;border-bottom:1px solid var(--border);}
 .line:last-child{border-bottom:none;}
-.line-qty{min-width:42px;text-align:center;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:1px;}
-.line-qty b{font-size:17px;font-weight:700;line-height:1;}
-.line-qty small{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;}
-.line-main{flex:1;min-width:0;}
-.line-name{font-size:13px;font-weight:600;}
+.line-top{display:flex;gap:16px;flex-wrap:wrap;}
+.line-prev{width:220px;height:160px;flex-shrink:0;display:flex;align-items:center;justify-content:center;padding:8px;background:#3a3a3e;border-radius:var(--radius);color:var(--muted);font-size:22px;}
+.line-prev svg{width:100%;height:100%;}
+.line-main{flex:1;min-width:220px;}
+.line-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.line-name{font-size:16px;font-weight:600;}
 .line-attrs{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;align-items:center;}
 .attr{
   font-size:10.5px;color:var(--muted);background:var(--surface2);
@@ -299,17 +300,20 @@ code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1
 }
 .attr b{color:var(--text);font-weight:500;}
 .sw{width:11px;height:11px;border-radius:3px;border:1px solid rgba(255,255,255,0.18);background:var(--sw);flex-shrink:0;}
-.line-note{font-size:11px;color:var(--muted);margin-top:5px;display:flex;gap:5px;align-items:baseline;}
+.line-colours{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin-top:10px;}
+.line-colours span{display:block;height:30px;border-radius:6px;background:var(--sw);border:1px solid rgba(255,255,255,.25);}
+.line-colours small{font-size:10.5px;color:var(--muted);}
+.line-note{font-size:12px;margin-top:10px;display:flex;gap:6px;align-items:baseline;padding:8px 10px;border-radius:var(--radius);background:color-mix(in srgb,#e0a030 16%,transparent);color:#f0c060;white-space:pre-wrap;}
+.line-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.line-actions .btn{flex:1;min-width:130px;height:42px;justify-content:center;}
 .line-money{text-align:right;flex-shrink:0;font-family:var(--mono);}
 .line-money .ea{font-size:10.5px;color:var(--muted);}
-.line-money .tot{font-size:13px;font-weight:600;margin-top:2px;}
+.line-money .tot{font-size:17px;font-weight:600;}
 
-.made-check{
   display:flex;align-items:center;gap:4px;justify-content:flex-end;
   font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;
   margin-top:6px;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
 }
-.made-check input{width:15px;height:15px;accent-color:var(--teal);cursor:pointer;}
 
 /* ── Order form ────────────────────────────────────────────────────── */
 .form-grid{display:flex;flex-direction:column;gap:11px;}
@@ -596,9 +600,6 @@ td.subtle{font-size:11px;}
 .batch-track{height:6px;border-radius:999px;background:var(--surface2);overflow:hidden;}
 .batch-fill{height:100%;background:var(--green);border-radius:999px;transition:width .2s;}
 /* sits inline at the end of the options row */
-.badge-btn{height:22px;padding:0 7px;font-size:10.5px;}
-.badge-btn i{font-size:12px;}
-.split{display:inline-flex;align-items:center;}
 .split-more{position:relative;}
 .split-more summary{list-style:none;cursor:pointer;}
 .split-more summary::-webkit-details-marker{display:none;}
@@ -633,6 +634,7 @@ td.subtle{font-size:11px;}
 
 /* ══ Phone ═════════════════════════════════════════════════════════ */
 @media (max-width:760px){
+  .line-prev{width:100%;}
   :root{--navh:58px;}
   .only-mobile{display:inline-flex!important;}
   .not-mobile{display:none!important;}
@@ -696,9 +698,7 @@ td.subtle{font-size:11px;}
   .funnel-col{min-width:0;flex:1 1 calc(50% - 4px);padding:10px;}
   .funnel-col .fc-n{font-size:20px;margin:6px 0 2px;}
 
-  .line{padding:12px;gap:10px;}
-  .line-qty{min-width:34px;}
-  .totals-row.grand span:last-child{font-size:18px;}
+    .totals-row.grand span:last-child{font-size:18px;}
 
   /* Tables become stacked cards — each cell keeps its column name */
   .tbl-wrap{background:transparent;border:none;border-radius:0;}
