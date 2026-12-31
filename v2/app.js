@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.18.3';
+const VERSION = '2.18.4';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -702,19 +702,27 @@ function parsePicks(saved) {
 }
 function setPicks(keys) { picks = new Set(keys); lsSet('v2_filter', [...picks].join(',')); render(); }
 function togglePick(k, on) { const next = new Set(picks); next[on ? 'add' : 'delete'](k); setPicks(next); }
-function matchesPicks(o) {
-  const stages = stageKeys().filter(k => picks.has(k));
-  if (stages.length ? !stages.includes(o.status) : !isOpen(o)) return false;
+// With no stage ticked the list shows open orders, except that Paid also looks
+// at completed ones (that is where nearly all paid orders are).
+function matchesPicks(o, set = picks) {
+  const stages = stageKeys().filter(k => set.has(k));
+  if (stages.length ? !stages.includes(o.status)
+    : set.has('paid') ? o.status === 'Cancelled' : !isOpen(o)) return false;
   // Both or neither ticked means payment doesn't matter.
-  if (picks.has('paid') !== picks.has('unpaid') && !!o.paid !== picks.has('paid')) return false;
-  return !picks.has('stale') || isStale(o);
+  if (set.has('paid') !== set.has('unpaid') && !!o.paid !== set.has('paid')) return false;
+  return !set.has('stale') || isStale(o);
 }
 function filterLabel() {
   const stages = stageKeys().filter(k => picks.has(k));
-  const head = !stages.length ? 'Open' : stages.length === stageKeys().length ? 'All' : stages.map(k => meta(k).label).join(', ');
+  const head = !stages.length ? (picks.has('paid') ? 'All' : 'Open') : stages.length === stageKeys().length ? 'All' : stages.map(k => meta(k).label).join(', ');
   return [head, ...FLAGS.filter(f => picks.has(f[0])).map(f => f[1])].join(' · ');
 }
 function filterMenu() {
+  // A payment or ageing count is what you'd see ticking it with the current stages.
+  const flagCount = k => {
+    const set = new Set([...stageKeys().filter(s => picks.has(s)), k]);
+    return orders.filter(o => matchesPicks(o, set)).length;
+  };
   const row = (k, label, n) => `<label><input type="checkbox" ${picks.has(k) ? 'checked' : ''} onchange="togglePick('${esc(k)}',this.checked)">
     <span>${esc(label)}</span><small>${n}</small></label>`;
   return `<details class="filter-dd" ${filterOpen ? 'open' : ''} ontoggle="filterOpen=this.open">
@@ -722,9 +730,9 @@ function filterMenu() {
       <div class="filter-menu">
         ${stageKeys().map(k => row(k, meta(k).label, orders.filter(o => o.status === k).length)).join('')}
         <hr>
-        ${row('paid', 'Paid', orders.filter(o => o.paid && isOpen(o)).length)}
-        ${row('unpaid', 'Unpaid', orders.filter(o => !o.paid && isOpen(o)).length)}
-        ${row('stale', 'Ageing', orders.filter(isStale).length)}
+        ${row('paid', 'Paid', flagCount('paid'))}
+        ${row('unpaid', 'Unpaid', flagCount('unpaid'))}
+        ${row('stale', 'Ageing', flagCount('stale'))}
         <div class="filter-btns">
           <button class="btn sm" onclick="setPicks(stageKeys())">All orders</button>
           <button class="btn sm" onclick="setPicks([])">Reset</button>
