@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.18.2';
+const VERSION = '2.18.3';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -781,17 +781,17 @@ function filtered() {
 
 // Real orders often repeat the same product across many lines (one per
 // personalisation), so the card summarises by product rather than by line.
-function lineSummary(lines) {
+function lineSummary(lines, sep = ', ') {
   const by = new Map();
   for (const l of lines) {
     const n = catName(l.cat_id);
     by.set(n, (by.get(n) || 0) + (Number(l.qty) || 0));
   }
-  return [...by].map(([n, q]) => `${q} × ${n}`).join(', ');
+  return [...by].map(([n, q]) => `${q} × ${n}`).join(sep);
 }
 
 function orderCard(o) {
-  const summary = lineSummary(o.lines);
+  const summary = lineSummary(o.lines, '\n');
   const age = ageDays(o);
   return `<div class="ocard ${o.id === selected ? 'sel' : ''}" onclick="pick('${esc(o.id)}')" role="button" tabindex="0"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">

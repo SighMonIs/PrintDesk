@@ -253,7 +253,7 @@ code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1
 .ocard-r1{display:flex;align-items:baseline;gap:6px;margin-bottom:3px;}
 .ocard-name{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ocard-ref{font-family:var(--mono);font-size:10px;color:var(--muted);margin-left:auto;flex-shrink:0;}
-.ocard-sum{font-size:11.5px;color:var(--text);opacity:.75;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ocard-sum{font-size:11.5px;color:var(--text);opacity:.75;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:pre;line-height:1.5;}
 .ocard-r3{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .ocard-total{font-family:var(--mono);font-size:11px;font-weight:600;margin-left:auto;}
 .ocard-late{color:var(--amber);font-size:10px;font-weight:600;display:inline-flex;align-items:center;gap:3px;}
