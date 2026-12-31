@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.22.0';
+const VERSION = '2.22.1';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -869,7 +869,7 @@ function orderDetail(o) {
       <div class="card">
         <div class="card-hdr"><i class="ti ti-receipt"></i><h3>Order</h3></div>
         <div class="card-body kv">
-          <div class="kv-row"><div class="k">Number</div><div class="v">${esc(o.no)} <span class="detail-id">${esc(o.id)}</span></div></div>
+          <div class="kv-row"><div class="k">Number</div><div class="v">${esc(o.no)}</div></div>
           <div class="kv-row"><div class="k">Ordered</div><div class="v">${esc(fmtDate(o.date))}${age != null ? ` <span class="subtle">· ${age}d ago</span>` : ''}</div></div>
         </div>
       </div>
