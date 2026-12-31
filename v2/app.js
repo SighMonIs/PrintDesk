@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.26.0';
+const VERSION = '2.27.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -897,17 +897,20 @@ function orderDetail(o) {
     ${relatedOrders(o)}
 
     <div class="card">
+        <div class="totals own">
+          <div class="totals-row"><span>Subtotal</span><span>${money(o.subtotal)}</span></div>
+          <div class="totals-row"><span>${esc(ship.name)}</span><span>${money(o.ship)}</span></div>
+          <div class="totals-row grand"><span>Total</span><span>${money(o.total)}</span></div>
+        </div>
+    </div>
+
+    <div class="card">
       <div class="card-hdr"><i class="ti ti-list-details"></i><h3>Line items</h3>
         ${badgeItemsFor(o).length ? `<div class="right">
           <button class="btn sm" onclick="openBadgeBatch('${esc(o.id)}')"><i class="ti ti-badges"></i> All badges</button>
         </div>` : ''}
       </div>
       <div class="card-body flush">
-        <div class="totals top">
-          <div class="totals-row"><span>Subtotal</span><span>${money(o.subtotal)}</span></div>
-          <div class="totals-row"><span>${esc(ship.name)}</span><span>${money(o.ship)}</span></div>
-          <div class="totals-row grand"><span>Total</span><span>${money(o.total)}</span></div>
-        </div>
         <div class="lines">${o.lines.map(l => {
           const attrs = parseOpts(l);
           const badge = hasBadgeTemplate(l.cat_id);
