@@ -151,6 +151,9 @@ code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1
 .btn.primary:hover{background:#e2e2e2;}
 .btn.success{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green);border-color:transparent;font-weight:600;}
 .btn.danger{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red);border-color:transparent;font-weight:600;}
+.holdbtn{position:relative;}
+.holdbtn select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font-size:16px;}
+.holdbtn:focus-within{outline:2px solid var(--muted);}
 .btn.sm{height:28px;padding:0 9px;font-size:11px;}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--muted);}
 .btn.ghost:hover{background:var(--surface);color:var(--text);}

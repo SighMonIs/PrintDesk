@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.22.3';
+const VERSION = '2.23.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -1115,6 +1115,12 @@ function orderForm() {
         <div class="detail-sub"><span>${isEdit ? 'Changes replace every line in this order' : 'Saved straight to the live database'}</span></div>
       </div>
       <div class="detail-actions">
+        ${isEdit ? `<label class="btn holdbtn${h.hold ? ' success' : ''}">Hold/Cancel <i class="ti ti-chevron-down"></i>
+          <select id="f-hold" aria-label="Hold or cancel" onchange="this.parentNode.classList.toggle('success', !!this.value)">
+            <option value="">— in the normal pipeline —</option>
+            <option value="On Hold"${h.hold === 'On Hold' ? ' selected' : ''}>On Hold</option>
+            <option value="Cancelled"${h.hold === 'Cancelled' ? ' selected' : ''}>Cancelled</option>
+          </select></label>` : ''}
         <button class="btn" onclick="closeEditor()">Cancel</button>
         <button class="btn primary" id="saveBtn" onclick="saveOrder()"><i class="ti ti-check"></i> Save order</button>
       </div>
@@ -1167,12 +1173,7 @@ function orderForm() {
             <option value="">— not set —</option>
             ${paymentOptions.map(p => `<option value="${esc(p.name)}"${h.payment === p.name ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
           </select></div>
-        ${isEdit ? `<div class="form-row"><label for="f-hold">Hold / cancel</label>
-          <select id="f-hold">
-            <option value="">— in the normal pipeline —</option>
-            <option value="On Hold"${h.hold === 'On Hold' ? ' selected' : ''}>On Hold</option>
-            <option value="Cancelled"${h.hold === 'Cancelled' ? ' selected' : ''}>Cancelled</option>
-          </select></div>` : '<input type="hidden" id="f-hold" value="">'}
+        ${isEdit ? '' : '<input type="hidden" id="f-hold" value="">'}
       </div>
     </div>
     </div>
