@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.29.1';
+const VERSION = '2.30.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -419,6 +419,25 @@ function dupLine(i) {
   // no oid: the copy is a new row, so saved progress stays with the original
   editing.lines.splice(i + 1, 0, { ...editing.lines[i], oid: null, added: true });
   render();
+}
+// Turns "Alice, Bob" into an item each, so each gets its own preview.
+function expandLine(i) {
+  syncForm();
+  const l = editing.lines[i];
+  const out = expandMultiItems([l]);
+  // saved where they sit, so the typed order is kept on screen and in the order
+  out.forEach(x => { x.added = false; });
+  editing.lines.splice(i, 1, ...out);
+  render();
+}
+// Slides the expand button out under an item holding more than one name.
+function updateExpandBars() {
+  document.querySelectorAll('.expand-bar').forEach(el => {
+    const l = editing.lines[el.dataset.i];
+    const n = l ? expandMultiItems([l]).length : 1;
+    el.classList.toggle('open', n > 1);
+    if (n > 1) el.querySelector('span').textContent = 'Expand ' + n + ' items';
+  });
 }
 // Picking a different product changes which option fields exist, so the row
 // is re-rendered and its price reset to that product's default.
@@ -1086,6 +1105,7 @@ function formLine(l, i) {
     <button type="button" class="btn icon" onclick="removeLine(${i})" title="Remove item" aria-label="Remove item ${n}"><i class="ti ti-trash"></i></button>`;
   // text first, colour squares at the end of the same line
   const ordered = [...defs].sort((a, b) => isColourOpt(a) - isColourOpt(b));
+  const names = expandMultiItems([l]).length;
   return `<div class="form-line${(n - 1) % 2 ? ' alt' : ''}">
     <div class="oline">
       ${hasBadgeTemplate(l.catId) ? `<div class="line-prev" data-form="${i}"><i class="ti ti-loader-2 spin"></i></div>` : ''}
@@ -1102,6 +1122,12 @@ function formLine(l, i) {
         ${field('ti-note', 'Notes', `<input type="text" id="l-notes-${i}" value="${esc(l.notes)}" aria-label="Notes" placeholder="Notes">`, 'of-notes', buttons)}
       </div>
     </div>
+    <div class="expand-bar${names > 1 ? ' open' : ''}" data-i="${i}"><div>
+      <div class="expand-inner">
+        <small><i class="ti ti-eye-off"></i> Previews aren't available until expanded</small>
+        <button type="button" class="btn sm" onclick="expandLine(${i})"><i class="ti ti-arrows-split"></i> <span>Expand ${names} items</span></button>
+      </div>
+    </div></div>
   </div>`;
 }
 
@@ -1216,6 +1242,7 @@ function updateFormTotal() {
   if (!editing) return;
   const el = document.getElementById('formTotal');
   if (el) el.textContent = money(formTotal());
+  updateExpandBars();
   const sub = document.getElementById('formSubtotal');
   if (sub) sub.textContent = money(formTotal() - (Number(delivery(editing.header.delivery).price) || 0));
 }
@@ -1780,6 +1807,12 @@ function fillFormPreviews() {
   document.querySelectorAll('.line-prev[data-form]').forEach(el => {
     const l = editing.lines[el.dataset.form];
     if (!l) return;
+    if (expandMultiItems([l]).length > 1) {
+      el.dataset.key = '';   // an earlier, slower paint must not land on top
+      el.classList.remove('ghost');
+      el.innerHTML = '<i class="ti ti-eye-off" title="Expand the items to preview them"></i>';
+      return;
+    }
     // Until the text is typed, show a faded badge that reads NAME.
     let options = expandMultiItems([l])[0].options || '';
     const have = optsMap({ options });
