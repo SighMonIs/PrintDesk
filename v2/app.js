@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.21.0';
+const VERSION = '2.21.1';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -855,9 +855,9 @@ function orderDetail(o) {
         <button class="btn ${o.paid ? '' : 'primary'}" onclick="togglePaid('${esc(o.id)}')">
           <i class="ti ${o.paid ? 'ti-rotate-2' : 'ti-cash'}"></i> ${o.paid ? 'Mark unpaid' : 'Mark paid'}</button>
         <button class="btn" onclick="openEditOrder('${esc(o.id)}')"><i class="ti ti-pencil"></i> Edit</button>
-        <button class="btn icon ghost" onclick="generateInvoice('${esc(o.id)}')" title="Invoice PDF" aria-label="Invoice PDF"><i class="ti ti-file-invoice"></i></button>
-        <button class="btn icon ghost" onclick="printShippingLabel('${esc(o.id)}')" title="Shipping label" aria-label="Shipping label"><i class="ti ti-tag"></i></button>
-        <button class="btn icon ghost" onclick="deleteOrder('${esc(o.id)}')" title="Delete order" aria-label="Delete order"><i class="ti ti-trash"></i></button>
+        <button class="btn" onclick="generateInvoice('${esc(o.id)}')"><i class="ti ti-file-invoice"></i> Invoice</button>
+        <button class="btn" onclick="printShippingLabel('${esc(o.id)}')"><i class="ti ti-tag"></i> Shipping label</button>
+        <button class="btn danger" onclick="deleteOrder('${esc(o.id)}')"><i class="ti ti-trash"></i> Delete</button>
       </div>
     </div>
 
