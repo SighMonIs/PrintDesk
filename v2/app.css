@@ -803,9 +803,6 @@ td.subtle{font-size:11px;}
 .compact .form-line{padding:10px;}
 .save-addr{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;padding-left:86px;}
 .save-addr[hidden]{display:none;}
-.compact .totals{flex-direction:row;justify-content:flex-end;align-items:baseline;gap:18px;padding:8px 12px;}
-.compact .totals-row{gap:8px;}
-.compact .totals-row.grand{border:0;padding:0;}
 
 /* order form item: preview beside rows of icon-labelled fields */
 .oline{display:flex;flex-wrap:wrap;gap:10px;}
@@ -864,3 +861,28 @@ td.subtle{font-size:11px;}
   .detail .line-actions .btn{height:32px;}
   .detail .totals{gap:3px;padding:8px 10px;}
 }
+
+/* Order editor, laid out like the order view. */
+.compact .grid3 .form-row{gap:6px;}
+.compact .grid3 .form-row label,.compact .grid3 .form-row-pair > div:first-child label{width:52px;}
+.compact .oline{flex-wrap:nowrap;}
+.compact .oline .line-prev{width:140px;min-height:100px;padding:5px;}
+.compact .orows{min-width:0;gap:6px;}
+.compact .ohead .of-num{flex:0 1 130px;}
+.compact .oopts{flex-wrap:wrap;align-items:center;gap:6px;}
+.compact .oopts > .orow{flex:1 1 130px;}
+.compact .oopts > .orow:has(.of-colours){flex:0 0 auto;}
+.compact .of-colours{background:transparent;border:0;}
+.compact .of-colours > i{display:none;}
+.compact .of-colours .opt-colours{display:flex;gap:4px;padding:0;}
+.compact .of-colours .cpick{flex:none;}
+.compact .opt-colours .cpick-btn{width:24px;height:24px;min-height:0;padding:0;}
+@media (max-width:760px){
+  .compact .oline{flex-wrap:wrap;}
+  .compact .oline .line-prev{width:100%;}
+  .compact .opt-colours .cpick-btn{width:34px;height:34px;}
+}
+/* the address needs the room more than the other two do */
+.compact .grid3{display:flex;flex-wrap:wrap;}
+.compact .grid3 > .card{flex:1 1 190px;min-width:0;}
+.compact .grid3 > .card.cust{flex:1.7 1 290px;}

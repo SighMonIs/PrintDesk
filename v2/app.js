@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.27.0';
+const VERSION = '2.28.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -1084,8 +1084,8 @@ function formLine(l, i) {
   const n = savedOrder(editing.lines).indexOf(l) + 1;
   const buttons = `<button type="button" class="btn icon" onclick="dupLine(${i})" title="Duplicate item" aria-label="Duplicate item ${n}"><i class="ti ti-copy"></i></button>
     <button type="button" class="btn icon" onclick="removeLine(${i})" title="Remove item" aria-label="Remove item ${n}"><i class="ti ti-trash"></i></button>`;
-  // beside the first text field, or the product when there isn't one
-  const host = defs.find(d => d.display === 'text' && !isColourOpt(d));
+  // text first, colour squares at the end of the same line
+  const ordered = [...defs].sort((a, b) => isColourOpt(a) - isColourOpt(b));
   return `<div class="form-line${(n - 1) % 2 ? ' alt' : ''}">
     <div class="oline">
       ${hasBadgeTemplate(l.catId) ? `<div class="line-prev" data-form="${i}"><i class="ti ti-loader-2 spin"></i></div>` : ''}
@@ -1095,12 +1095,11 @@ function formLine(l, i) {
             <select id="l-cat-${i}" aria-label="Product" onchange="lineProductChanged(${i},this.value)">
               ${cats.map(c => `<option value="${esc(c.id)}"${String(l.catId) === String(c.id) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
             </select></div>
-          <div class="of" title="Quantity"><i class="ti ti-hash" aria-label="Quantity"></i>${stepper('l-qty-' + i, l.qty, { min: 1, step: 1, nudge: 1, mode: 'numeric' })}</div>
-          <div class="of" title="Unit price"><i class="ti ti-currency-dollar" aria-label="Unit price"></i>${stepper('l-price-' + i, l.price, { min: 0, step: 0.01, nudge: 0.5, mode: 'decimal' })}</div>
-          ${host ? '' : buttons}
+          <div class="of of-num" title="Quantity"><i class="ti ti-hash" aria-label="Quantity"></i>${stepper('l-qty-' + i, l.qty, { min: 1, step: 1, nudge: 1, mode: 'numeric' })}</div>
+          <div class="of of-num" title="Unit price"><i class="ti ti-currency-dollar" aria-label="Unit price"></i>${stepper('l-price-' + i, l.price, { min: 0, step: 0.01, nudge: 0.5, mode: 'decimal' })}</div>
         </div>
-        ${defs.map(d => optionFieldHtml(i, d, d === host ? buttons : '')).join('')}
-        ${field('ti-note', 'Notes', `<input type="text" id="l-notes-${i}" value="${esc(l.notes)}" aria-label="Notes" placeholder="Notes">`, 'of-notes')}
+        ${ordered.length ? `<div class="orow oopts">${ordered.map(d => optionFieldHtml(i, d)).join('')}</div>` : ''}
+        ${field('ti-note', 'Notes', `<input type="text" id="l-notes-${i}" value="${esc(l.notes)}" aria-label="Notes" placeholder="Notes">`, 'of-notes', buttons)}
       </div>
     </div>
   </div>`;
@@ -1111,26 +1110,33 @@ function orderForm() {
   const isEdit = !!editing.orderId;
   const total = formTotal();
 
+  const ship = delivery(h.delivery);
+  const ordered = isEdit ? parseDate(h.date) : null;
+
   return `<div class="detail compact">
     <div class="detail-hdr">
-      <div class="detail-hdr-main">
-        <div class="detail-title">${isEdit ? 'Edit ' + esc(orderNo(editing.orderId)) : 'New order'}</div>
-        <div class="detail-sub"><span>${isEdit ? 'Changes replace every line in this order' : 'Saved straight to the live database'}</span></div>
-      </div>
       <div class="detail-actions">
+        <button class="btn primary" id="saveBtn" onclick="saveOrder()"><i class="ti ti-check"></i> Save order</button>
+        <button class="btn" onclick="closeEditor()">Cancel</button>
         ${isEdit ? `<label class="btn holdbtn${h.hold ? ' success' : ''}">Hold/Cancel <i class="ti ti-chevron-down"></i>
           <select id="f-hold" aria-label="Hold or cancel" onchange="this.parentNode.classList.toggle('success', !!this.value)">
             <option value="">— in the normal pipeline —</option>
             <option value="On Hold"${h.hold === 'On Hold' ? ' selected' : ''}>On Hold</option>
             <option value="Cancelled"${h.hold === 'Cancelled' ? ' selected' : ''}>Cancelled</option>
           </select></label>` : ''}
-        <button class="btn" onclick="closeEditor()">Cancel</button>
-        <button class="btn primary" id="saveBtn" onclick="saveOrder()"><i class="ti ti-check"></i> Save order</button>
+        ${isEdit ? `<button class="btn danger" onclick="deleteOrder('${esc(editing.orderId)}')"><i class="ti ti-trash"></i> Delete</button>` : ''}
       </div>
     </div>
 
-    <div class="grid2">
-    <div class="card">
+    <div class="grid3">
+    ${isEdit ? `<div class="card">
+      <div class="card-hdr"><i class="ti ti-receipt"></i><h3>Order</h3></div>
+      <div class="card-body kv">
+        <div class="kv-row"><div class="k">Number</div><div class="v">${esc(orderNo(editing.orderId))}</div></div>
+        <div class="kv-row"><div class="k">Ordered</div><div class="v">${esc(ordered ? fmtDateLong(h.date) : '—')}</div></div>
+      </div>
+    </div>` : ''}
+    <div class="card cust">
       <div class="card-hdr"><i class="ti ti-user"></i><h3>Customer</h3></div>
       <div class="card-body form-grid">
         <div class="form-row"><label for="f-customer">Name</label>
@@ -1148,7 +1154,7 @@ function orderForm() {
           <div class="form-row"><label for="nc-phone">Phone</label><input type="tel" id="nc-phone" inputmode="tel" value="${esc((h.nc || {}).phone || '')}" onchange="tidyPhone(this)"></div>
           <div class="form-row"><label for="nc-notes">Customer notes</label><input type="text" id="nc-notes" value="${esc((h.nc || {}).notes || '')}"></div>
         </div>
-        <div class="form-row"><label for="f-address">Address</label>
+        <div class="form-row"><label for="f-address">Ship to</label>
           <div class="addr-row">
             <input type="text" id="f-address" value="${esc(h.address.split(/\s*\n\s*/).join(', '))}"
               placeholder="Address or location note…" autocomplete="off" oninput="setAddrOk(false)">
@@ -1167,7 +1173,7 @@ function orderForm() {
     <div class="card">
       <div class="card-hdr"><i class="ti ti-truck-delivery"></i><h3>Fulfilment &amp; payment</h3></div>
       <div class="card-body form-grid">
-        <div class="form-row"><label for="f-delivery">Delivery</label>
+        <div class="form-row"><label for="f-delivery">Method</label>
           <select id="f-delivery" onchange="syncForm();render()">
             ${deliveryOptions.map(d => `<option value="${esc(d.name)}"${h.delivery === d.name ? ' selected' : ''}>${esc(d.name)} — ${money(d.price)}</option>`).join('')}
           </select></div>
@@ -1182,25 +1188,22 @@ function orderForm() {
     </div>
 
     <div class="card">
+      <div class="totals own">
+        <div class="totals-row"><span>Subtotal</span><span id="formSubtotal">${money(total - (Number(ship.price) || 0))}</span></div>
+        <div class="totals-row"><span>${esc(ship.name || 'Delivery')}</span><span>${money(ship.price || 0)}</span></div>
+        <div class="totals-row grand"><span>Total</span><span id="formTotal">${money(total)}</span></div>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="card-hdr"><i class="ti ti-list-details"></i><h3>Items</h3>
         <div class="right"><button class="btn sm" onclick="addLine()"><i class="ti ti-plus"></i> Add item</button></div>
       </div>
       <div class="card-body flush">
         ${editing.lines.map(formLine).join('')}
       </div>
-      <div class="totals">
-        <div class="totals-row"><span>${esc(delivery(h.delivery).name || 'Delivery')}</span><span>${money(delivery(h.delivery).price || 0)}</span></div>
-        <div class="totals-row grand"><span>Total</span><span id="formTotal">${money(total)}</span></div>
-      </div>
     </div>
 
-    ${isEdit ? `<div class="card">
-      <div class="card-hdr"><i class="ti ti-trash"></i><h3>Danger zone</h3></div>
-      <div class="card-body">
-        <button class="btn danger" onclick="deleteOrder('${esc(editing.orderId)}')"><i class="ti ti-trash"></i> Delete this order</button>
-        <p class="readonly-note" style="margin-top:9px"><i class="ti ti-info-circle"></i> Marks the order deleted rather than removing it, and offers an undo. The main site hides deleted orders the same way.</p>
-      </div>
-    </div>` : ''}
   </div>`;
 }
 
@@ -1213,6 +1216,8 @@ function updateFormTotal() {
   if (!editing) return;
   const el = document.getElementById('formTotal');
   if (el) el.textContent = money(formTotal());
+  const sub = document.getElementById('formSubtotal');
+  if (sub) sub.textContent = money(formTotal() - (Number(delivery(editing.header.delivery).price) || 0));
 }
 
 /* ── Customer suggestions ──────────────────────────────────────────── */
