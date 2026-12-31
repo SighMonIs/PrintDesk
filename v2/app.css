@@ -820,7 +820,7 @@ td.subtle{font-size:11px;}
 .of:focus-within{border-color:var(--accent2);}
 .of>i{width:34px;flex-shrink:0;text-align:center;font-size:16px;color:var(--muted);}
 .of>input,.of>select{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:13px;color:var(--text);outline:none;padding:0 8px 0 0;}
-.of>select option{background:var(--surface2);}
+.of>select{background:var(--surface2);border-radius:var(--radius);}
 .of .stepper{flex:1;min-width:0;height:100%;border:0;background:transparent;}
 .compact .of .stepper input{height:30px;}
 .of-text{height:auto;min-height:34px;}
