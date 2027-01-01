@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.33.0';
+const VERSION = '2.33.1';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -43,6 +43,8 @@ let rows = [];          // raw order line-item rows
 let orders = [];        // grouped by order_id
 let cats = [], opts = [], colours = [], customers = [];
 let deliveryOptions = [], paymentOptions = [];
+// Removed records included: old orders still need their names and prices.
+let allCats = [], allDelivery = [], allPayment = [];
 let invItems = [], invReceipts = [], invConsumption = [];
 let bmModels = [];      // BadgeMak3r models linked to a product
 
@@ -82,8 +84,13 @@ const initials = n => (String(n).trim().split(/\s+/).map(w => w[0]).slice(0, 2).
 const hue = n => { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 const avatar = n => `<div class="avatar" style="background:hsl(${hue(n)} 38% 42%)">${esc(initials(n))}</div>`;
 
-const catName = id => (cats.find(c => String(c.id) === String(id)) || {}).name || 'Unknown item';
-const delivery = name => deliveryOptions.find(d => d.name === name) || { name: name || '—', price: 0, icon: 'ti-package' };
+const catName = id => (allCats.find(c => String(c.id) === String(id)) || {}).name || 'Unknown item';
+const delivery = name => deliveryOptions.find(d => d.name === name) || allDelivery.find(d => d.name === name)
+  || { name: name || '—', price: 0, icon: 'ti-package' };
+const countsAsRevenue = name => !!(paymentOptions.find(p => p.name === name) || allPayment.find(p => p.name === name) || {}).show_revenue;
+// A picker for an existing order must still offer the removed entry it uses,
+// or saving the edit would silently switch it to another one.
+const withCurrent = (live, all, match) => live.some(match) ? live : live.concat(all.find(match) || []);
 
 function toast(msg, kind) {
   const el = document.getElementById('toast');
@@ -112,7 +119,8 @@ async function loadAll() {
     if (!Array.isArray(o)) throw new Error((o && (o.message || o.hint)) || 'Unexpected response');
 
     rows = o;
-    cats = (c || []).filter(x => !x.archived);
+    allCats = c || []; allDelivery = del || []; allPayment = pay || [];
+    cats = allCats.filter(x => !x.archived);
     opts = (op || []).filter(x => !x.archived);
     colours = col || [];
     customers = (cu || []).filter(x => !x.archived);
@@ -196,30 +204,44 @@ async function setOrderStatus(id, status) {
   // No confirm: moving a stage is a single tap you can tap straight back,
   // and the toast offers an undo for a mis-tap.
   const was = o.status;
-  o.status = status;
-  o.lines.forEach(l => { l.status = status; });
+  const wasMade = o.lines.map(l => !!l.printed);
+  const done = s => s === 'Printed' || s === 'Complete';
+  const apply = (s, made) => { o.status = s; o.lines.forEach((l, i) => { l.status = s; l.printed = made[i]; }); };
+  const made = done(status) ? wasMade.map(() => true) : wasMade;
+  apply(status, made);
   render();
-  const err = await sbPatch('orders', '?order_id=eq.' + encodeURIComponent(id), { status });
+  const byId = '?order_id=eq.' + encodeURIComponent(id);
+  const err = await sbPatch('orders', byId, done(status) ? { status, printed: true } : { status });
   if (err) {
-    o.status = was; o.lines.forEach(l => { l.status = was; });
+    apply(was, wasMade);
     toast('Could not save: ' + (err.message || 'unknown error'), 'err');
     render();
-  } else {
-    // Same rule as the main site: stock is drawn down when an order completes,
-    // never before. Without this v2 could complete an order and silently leave
-    // the inventory ledger short.
-    if (status === 'Complete') await consumeInventory(o.lines, id);
-    render();
-    showUndo(o.no + ' → ' + meta(status).label, async () => {
-      const e2 = await sbPatch('orders', '?order_id=eq.' + encodeURIComponent(id), { status: was });
-      if (e2) { toast('Undo failed: ' + (e2.message || ''), 'err'); return; }
-      o.status = was; o.lines.forEach(l => { l.status = was; });
-      render();
-      // Stock already drawn down by a completion stays drawn down — the
-      // ledger is append-only, so correct it in Stock if that matters.
-      toast(o.no + ' back to ' + meta(was).label + (status === 'Complete' ? ' — stock stays used' : ''));
-    });
+    return;
   }
+  // Same rule as the main site: stock is drawn down when an order completes,
+  // never before. Without this v2 could complete an order and silently leave
+  // the inventory ledger short.
+  if (status === 'Complete') await consumeInventory(o.lines, id);
+  // Moving back behind Ready: the items may or may not still be made.
+  if (done(was) && (status === 'Pending' || status === 'Confirmed') && o.lines.some(l => l.printed)
+    && await askConfirm('Mark all items in ' + o.no + ' as not made too?', 'Mark not made')) {
+    const e1 = await sbPatch('orders', byId, { printed: false });
+    if (e1) toast('Could not save: ' + (e1.message || 'unknown error'), 'err');
+    else o.lines.forEach(l => { l.printed = false; });
+  }
+  render();
+  showUndo(o.no + ' → ' + meta(status).label, async () => {
+    let e2 = await sbPatch('orders', byId, { status: was });
+    for (const [i, l] of o.lines.entries()) {
+      if (!e2 && !!l.printed !== wasMade[i]) e2 = await sbPatch('orders', '?id=eq.' + encodeURIComponent(l.id), { printed: wasMade[i] });
+    }
+    if (e2) { toast('Undo failed: ' + (e2.message || ''), 'err'); return; }
+    apply(was, wasMade);
+    render();
+    // Stock already drawn down by a completion stays drawn down — the
+    // ledger is append-only, so correct it in Stock if that matters.
+    toast(o.no + ' back to ' + meta(was).label + (status === 'Complete' ? ' — stock stays used' : ''));
+  });
 }
 
 function advance(id) {
@@ -1113,7 +1135,7 @@ function formLine(l, i) {
         <div class="orow ohead">
           <div class="of of-product" title="Product"><i class="ti ti-box" aria-hidden="true"></i>
             <select id="l-cat-${i}" aria-label="Product" onchange="lineProductChanged(${i},this.value)">
-              ${cats.map(c => `<option value="${esc(c.id)}"${String(l.catId) === String(c.id) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
+              ${withCurrent(cats, allCats, c => String(c.id) === String(l.catId)).map(c => `<option value="${esc(c.id)}"${String(l.catId) === String(c.id) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
             </select></div>
           <div class="of of-num" title="Quantity"><i class="ti ti-hash" aria-label="Quantity"></i>${stepper('l-qty-' + i, l.qty, { min: 1, step: 1, nudge: 1, mode: 'numeric' })}</div>
           <div class="of of-num" title="Unit price"><i class="ti ti-currency-dollar" aria-label="Unit price"></i>${stepper('l-price-' + i, l.price, { min: 0, step: 0.01, nudge: 0.5, mode: 'decimal' })}</div>
@@ -1201,12 +1223,12 @@ function orderForm() {
       <div class="card-body form-grid">
         <div class="form-row"><label for="f-delivery">Method</label>
           <select id="f-delivery" onchange="syncForm();render()">
-            ${deliveryOptions.map(d => `<option value="${esc(d.name)}"${h.delivery === d.name ? ' selected' : ''}>${esc(d.name)} — ${money(d.price)}</option>`).join('')}
+            ${withCurrent(deliveryOptions, allDelivery, d => d.name === h.delivery).map(d => `<option value="${esc(d.name)}"${h.delivery === d.name ? ' selected' : ''}>${esc(d.name)} — ${money(d.price)}</option>`).join('')}
           </select></div>
         <div class="form-row"><label for="f-payment">Payment</label>
           <select id="f-payment">
             <option value="">— not set —</option>
-            ${paymentOptions.map(p => `<option value="${esc(p.name)}"${h.payment === p.name ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
+            ${withCurrent(paymentOptions, allPayment, p => p.name === h.payment).map(p => `<option value="${esc(p.name)}"${h.payment === p.name ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
           </select></div>
         ${isEdit ? '' : '<input type="hidden" id="f-hold" value="">'}
       </div>
@@ -1592,10 +1614,13 @@ function coloursSection() {
 }
 
 /* ── Stock ─────────────────────────────────────────────────────────── */
+// `cost` is per unit.
+const receiptSpend = r => (Number(r.qty) || 0) * (Number(r.cost) || 0);
+
 function viewStock() {
   const received = id => invReceipts.filter(r => String(r.item_id) === String(id)).reduce((s, r) => s + (Number(r.qty) || 0), 0);
   const used = id => invConsumption.filter(c => String(c.item_id) === String(id)).reduce((s, c) => s + (Number(c.qty) || 0), 0);
-  const spent = id => invReceipts.filter(r => String(r.item_id) === String(id)).reduce((s, r) => s + (Number(r.cost) || 0), 0);
+  const spent = id => invReceipts.filter(r => String(r.item_id) === String(id)).reduce((s, r) => s + receiptSpend(r), 0);
 
   if (record) return `<div class="page">${recordForm()}</div>`;
   return `<div class="page"><div class="page-inner">
@@ -2313,7 +2338,7 @@ async function saveRecord() {
   const btn = document.getElementById('recSave');
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2 spin"></i> Saving…'; }
   try {
-    const id = record.id || seqId(spec.list(), spec.prefix, spec.width);
+    const id = record.id || seqId(record.kind === 'product' ? allCats : spec.list(), spec.prefix, spec.width);
     const row = { id, ...record.data, archived: false };
     await sbUpsert(spec.table, row);
 
@@ -2557,14 +2582,14 @@ function receiptsEditor() {
       ${mine.map(r => `<div class="method-row">
         <span class="mono" style="flex:1">${esc(fmtDate(r.date))}</span>
         <span class="mono">${esc(r.qty)}</span>
-        <span class="mono subtle">${money(r.cost)}</span>
+        <span class="mono subtle">${money(r.cost)} ea</span>
         <button class="btn icon ghost" onclick="removeReceipt('${esc(r.id)}')" aria-label="Delete receipt"><i class="ti ti-trash"></i></button>
       </div>`).join('') || '<div class="method-row"><span class="subtle">Nothing received yet.</span></div>'}
     </div>
     <div class="card-foot form-grid">
       <div class="form-row form-row-pair">
         <div><label for="rc-qty">Quantity</label><input type="number" id="rc-qty" min="0" step="1" inputmode="numeric" placeholder="0"></div>
-        <div><label for="rc-cost">Total cost</label><input type="number" id="rc-cost" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <div><label for="rc-cost">Cost per unit</label><input type="number" id="rc-cost" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
       </div>
       <div class="form-row"><label for="rc-date">Date</label><input type="date" id="rc-date" value="${todayISO()}"></div>
       <button class="btn" onclick="addReceipt()"><i class="ti ti-plus"></i> Add stock</button>
@@ -2780,7 +2805,7 @@ function viewCalculator() {
 /* ── Stats ─────────────────────────────────────────────────────────── */
 function statsCard() {
   const live = orders.filter(o => o.status !== 'Cancelled');
-  const paid = live.filter(o => o.paid);
+  const paid = live.filter(o => o.paid && countsAsRevenue(o.payment));
   const revenue = paid.reduce((s, o) => s + o.total, 0);
   const byMonth = new Map();
   for (const o of paid) {
@@ -2791,7 +2816,7 @@ function statsCard() {
   }
   const months = [...byMonth.entries()].sort().slice(-6);
   const peak = Math.max(1, ...months.map(m => m[1]));
-  const spend = invReceipts.reduce((s, r) => s + (Number(r.cost) || 0), 0);
+  const spend = invReceipts.reduce((s, r) => s + receiptSpend(r), 0);
 
   return `<div class="card settings-card">
     <div class="card-hdr"><i class="ti ti-chart-bar"></i><h3>Stats</h3></div>
@@ -3031,8 +3056,8 @@ const DELIVERY_ICON_PACK = [
 ];
 
 function addMethod(kind) {
-  if (kind === 'delivery') deliveryOptions.push({ id: seqId(deliveryOptions, 'DEL', 4), name: '', price: 0, icon: 'ti-truck-delivery', archived: false });
-  else paymentOptions.push({ id: seqId(paymentOptions, 'PAY', 4), name: '', show_revenue: false, archived: false });
+  if (kind === 'delivery') deliveryOptions.push({ id: seqId(allDelivery.concat(deliveryOptions), 'DEL', 4), name: '', price: 0, icon: 'ti-truck-delivery', archived: false });
+  else paymentOptions.push({ id: seqId(allPayment.concat(paymentOptions), 'PAY', 4), name: '', show_revenue: false, archived: false });
   render();
 }
 
