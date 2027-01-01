@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.32.0';
+const VERSION = '2.33.0';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -2629,6 +2629,22 @@ async function inviteUser() {
   }
 }
 
+// Inviting an address that hasn't signed in yet sends it a fresh link.
+async function resendInvite(id, btn) {
+  const u = users.find(x => x.id === id);
+  if (!u) return;
+  btn.disabled = true;
+  try {
+    const res = await sbAdminCall('POST', 'invite', { email: u.email, redirect_to: location.origin + '/' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.msg || data.message || data.error_description || 'Invite failed');
+    toast('Invite resent to ' + u.email);
+  } catch (e) {
+    toast('Could not resend invite: ' + e.message, 'err');
+  }
+  btn.disabled = false;
+}
+
 async function renameUser(id, current) {
   const name = await askText('Display name for this user:', current || '');
   if (name === null) return;
@@ -2671,6 +2687,7 @@ function usersCard() {
             <div class="subtle">${signedIn ? 'Joined' : 'Invited'} ${when ? esc(new Date(when).toLocaleDateString('en-AU')) : '—'}${signedIn ? '' : ' · not signed in yet'}</div>
           </div>
           <div class="user-actions">
+            ${signedIn ? '' : `<button class="btn sm" onclick="resendInvite('${esc(u.id)}',this)"><i class="ti ti-mail-forward"></i> Resend invite</button>`}
             <button class="btn icon ghost" onclick="renameUser('${esc(u.id)}','${esc(name).replace(/'/g, "\\'")}')" aria-label="Rename ${esc(name)}"><i class="ti ti-pencil"></i></button>
             ${isMe ? '' : `<button class="btn icon ghost" onclick="removeUser('${esc(u.id)}','${esc(u.email)}')" aria-label="Remove ${esc(name)}"><i class="ti ti-trash"></i></button>`}
           </div>
