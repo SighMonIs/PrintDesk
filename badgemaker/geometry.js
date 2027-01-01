@@ -526,8 +526,10 @@ function modelFromRows(layerRows, inputRows) {
 function applyOrderBindings(model, orderOpts, colourHex) {
   const warnings = new Set();
   const get = name => {
-    const want = (name || '').trim().toLowerCase();
-    const k = Object.keys(orderOpts || {}).find(k => k.trim().toLowerCase() === want);
+    // "Colors" on one product and "Colours" on another are the same option.
+    const norm = s => (s || '').trim().toLowerCase().replace(/colour/g, 'color');
+    const want = norm(name);
+    const k = Object.keys(orderOpts || {}).find(k => norm(k) === want);
     return k ? String(orderOpts[k] ?? '').trim() : '';
   };
   if (model.inputs.some(i => i.fromOption)) {
