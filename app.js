@@ -10,7 +10,7 @@
           v2 so it can be tested against production without risk.
    ══════════════════════════════════════════════════════════════════════ */
 
-const VERSION = '2.33.1';
+const VERSION = '2.33.2';
 
 /* ── Pipeline ──────────────────────────────────────────────────────────
    The database values stay exactly as the live site writes them; only the
@@ -2322,6 +2322,14 @@ function readRecord() {
   }
 }
 
+// Every id in the table, removed records included: a new record given one of
+// theirs would overwrite it.
+async function allIds(table) {
+  const ids = await sbGet(table, '?select=id');
+  if (!Array.isArray(ids)) throw new Error('Could not read existing records');
+  return ids;
+}
+
 async function saveRecord() {
   readRecord();
   const spec = FORMS[record.kind];
@@ -2338,15 +2346,17 @@ async function saveRecord() {
   const btn = document.getElementById('recSave');
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2 spin"></i> Saving…'; }
   try {
-    const id = record.id || seqId(record.kind === 'product' ? allCats : spec.list(), spec.prefix, spec.width);
+    const id = record.id || seqId(await allIds(spec.table), spec.prefix, spec.width);
     const row = { id, ...record.data, archived: false };
     await sbUpsert(spec.table, row);
 
     if (record.kind === 'product') {
+      const optIds = await allIds('options');
       for (let i = 0; i < record.opts.length; i++) {
         const o = record.opts[i];
+        if (!o.id) { o.id = seqId(optIds, 'O', 4); optIds.push({ id: o.id }); }
         await sbUpsert('options', {
-          id: o.id || seqId(opts.concat(record.opts.filter(x => x.id)), 'O', 4),
+          id: o.id,
           cat_id: id, name: o.name, display: o.display, options: o.options || '',
           sort_order: i, num_colours: o.num_colours || 4,
           force_caps: !!o.force_caps, multi_item: !!o.multi_item,
